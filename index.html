@@ -1,0 +1,1364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2C5E47">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Alongside">
+<style>
+:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%}
+body{margin:0;font-family:system-ui,-apple-system,sans-serif;font-size:14px}
+img{max-width:100%}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<title>Alongside</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Alongside is a faith-based accountability app two friends use to walk through a struggle together. It has a passcode lock, a 'days clean' streak counter for each person with a reset, shared Bible studies, notes that can be kept private or shared, encouragement messages, and a full-screen 'I need help now' button that plays worship music and guides a calming moment with scripture. A Christian recovery and accountability companion.">
+<style>
+  /* Layout: mobile-app shell — sticky header, scrolling screen, fixed bottom nav with a raised center help button. Calm dawn palette, one bold moment (the help screen). */
+  :root{
+    --bg:#EBEFEC; --surface:#FFFFFF; --surface-2:#F4F7F4;
+    --fg:#1C2A24; --muted:#5C6B63; --faint:#8A978F;
+    --line:#DCE4DE; --line-2:#CBD6CE;
+    --accent:#3C7A5E; --accent-deep:#2C5E47; --accent-soft:#E2EFE7; --on-accent:#FFFFFF;
+    --gold:#BE8534; --gold-soft:#F4E7CF;
+    --help:#C56A3A; --help-deep:#A8532A;
+    --shadow:0 1px 2px rgba(28,42,36,.06),0 8px 24px rgba(28,42,36,.07);
+    --shadow-lg:0 12px 40px rgba(28,42,36,.16);
+    --r:16px; --r-sm:11px; --r-lg:22px;
+    --ff-display:"Fraunces",Georgia,"Times New Roman",serif;
+    --ff-body:"Inter",system-ui,-apple-system,sans-serif;
+    --maxw:560px;
+  }
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+    --bg:#0D1512; --surface:#15201B; --surface-2:#1B271F;
+    --fg:#E7EDE8; --muted:#9FAEA4; --faint:#75837A;
+    --line:#26332B; --line-2:#334039;
+    --accent:#5DA382; --accent-deep:#4C8C6E; --accent-soft:#1E3228; --on-accent:#08120D;
+    --gold:#DBA559; --gold-soft:#31291A;
+    --help:#D98250; --help-deep:#B5663A;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35);
+    --shadow-lg:0 12px 40px rgba(0,0,0,.5);
+    color-scheme:dark;
+  }}
+  :root[data-theme="dark"]{
+    --bg:#0D1512; --surface:#15201B; --surface-2:#1B271F;
+    --fg:#E7EDE8; --muted:#9FAEA4; --faint:#75837A;
+    --line:#26332B; --line-2:#334039;
+    --accent:#5DA382; --accent-deep:#4C8C6E; --accent-soft:#1E3228; --on-accent:#08120D;
+    --gold:#DBA559; --gold-soft:#31291A;
+    --help:#D98250; --help-deep:#B5663A;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35);
+    --shadow-lg:0 12px 40px rgba(0,0,0,.5);
+    color-scheme:dark;
+  }
+
+  *{box-sizing:border-box}
+  body{background:var(--bg);color:var(--fg);font-family:var(--ff-body);
+    font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased;letter-spacing:-.01em}
+  h1,h2,h3{font-family:var(--ff-display);font-weight:540;line-height:1.12;
+    text-wrap:balance;margin:0;letter-spacing:-.02em}
+  button{font-family:inherit;cursor:pointer;color:inherit}
+  input,textarea{font-family:inherit;font-size:16px;color:inherit}
+  .eyebrow{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--faint);font-weight:600}
+  .tnum{font-variant-numeric:tabular-nums}
+
+  /* ---------- app shell ---------- */
+  #app{max-width:var(--maxw);margin-inline:auto;min-height:100%;
+    padding-bottom:calc(96px + env(safe-area-inset-bottom,0px));position:relative}
+
+  header.topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;
+    background:color-mix(in srgb,var(--bg) 86%,transparent);
+    backdrop-filter:saturate(1.3) blur(10px);-webkit-backdrop-filter:saturate(1.3) blur(10px);
+    border-bottom:1px solid var(--line)}
+  body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);
+    z-index:21;background:var(--bg)}
+  .topbar-in{max-width:var(--maxw);margin-inline:auto;display:flex;align-items:center;
+    justify-content:space-between;gap:10px;
+    padding-block:13px;
+    padding-left:max(18px,env(safe-area-inset-left,0px));
+    padding-right:max(18px,env(safe-area-inset-right,0px))}
+  .brand{display:flex;align-items:center;gap:9px;font-family:var(--ff-display);
+    font-size:19px;font-weight:560;letter-spacing:-.02em}
+  .brand .mark{width:26px;height:26px;flex:none}
+  .icon-btn{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);
+    background:var(--surface);display:grid;place-items:center;color:var(--muted);
+    transition:.18s}
+  .icon-btn:hover{color:var(--fg);border-color:var(--line-2)}
+  .icon-btn svg{width:18px;height:18px}
+
+  .screen{padding-block:20px 8px;
+    padding-left:max(18px,env(safe-area-inset-left,0px));
+    padding-right:max(18px,env(safe-area-inset-right,0px));
+    display:flex;flex-direction:column;gap:18px}
+  .screen[hidden]{display:none}
+
+  /* ---------- bottom nav ---------- */
+  nav.tabbar{position:fixed;bottom:0;left:0;right:0;z-index:30;
+    padding-bottom:env(safe-area-inset-bottom,0px);
+    background:color-mix(in srgb,var(--surface) 94%,transparent);
+    backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+    border-top:1px solid var(--line)}
+  .tabbar-in{max-width:var(--maxw);margin-inline:auto;display:grid;
+    grid-template-columns:repeat(5,1fr);align-items:end;height:64px;
+    padding-left:max(10px,env(safe-area-inset-left,0px));
+    padding-right:max(10px,env(safe-area-inset-right,0px))}
+  .tab{background:none;border:0;display:flex;flex-direction:column;align-items:center;
+    gap:3px;padding:8px 2px;color:var(--faint);font-size:10.5px;font-weight:600;
+    letter-spacing:.01em;transition:.16s}
+  .tab svg{width:22px;height:22px;stroke-width:1.9}
+  .tab[aria-current="true"]{color:var(--accent)}
+  .tab.help{align-self:center;transform:translateY(-16px)}
+  .tab.help .pill{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;
+    background:linear-gradient(160deg,var(--help),var(--help-deep));color:#fff;
+    box-shadow:0 10px 22px color-mix(in srgb,var(--help) 55%,transparent);
+    border:3px solid var(--surface)}
+  .tab.help .pill svg{width:26px;height:26px;stroke-width:2.1}
+  .tab.help span{color:var(--help);font-weight:700}
+  @keyframes gentle{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+  .tab.help .pill{animation:gentle 3.4s ease-in-out infinite}
+
+  /* ---------- cards & bits ---------- */
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);
+    box-shadow:var(--shadow)}
+  .pad{padding:18px}
+  .row{display:flex;gap:12px}
+  .between{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .grow{flex:1;min-width:0}
+  .muted{color:var(--muted)}
+  .faint{color:var(--faint)}
+  .small{font-size:13px}
+  .xsmall{font-size:12px}
+
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    border-radius:var(--r-sm);border:1px solid transparent;font-weight:600;font-size:14px;
+    padding:11px 16px;transition:.16s;line-height:1}
+  .btn svg{width:16px;height:16px}
+  .btn-primary{background:var(--accent);color:var(--on-accent);box-shadow:var(--shadow)}
+  .btn-primary:hover{background:var(--accent-deep)}
+  .btn-ghost{background:var(--surface);border-color:var(--line-2);color:var(--fg)}
+  .btn-ghost:hover{background:var(--surface-2)}
+  .btn-sm{padding:8px 12px;font-size:13px}
+  .btn-full{width:100%}
+
+  /* greeting / verse */
+  .greet h1{font-size:26px}
+  .greet .verse{font-family:var(--ff-display);font-size:17px;line-height:1.4;
+    font-weight:420;font-style:italic;margin-top:4px}
+  .greet .ref{margin-top:7px}
+
+  /* streak counters */
+  .streaks{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .streak{position:relative;overflow:hidden}
+  .streak .ring{display:flex;align-items:baseline;gap:5px}
+  .streak .num{font-family:var(--ff-display);font-size:40px;font-weight:560;
+    line-height:.9;letter-spacing:-.03em}
+  .streak .unit{font-size:13px;color:var(--muted);font-weight:600}
+  .streak .who{display:flex;align-items:center;gap:7px;margin-bottom:9px}
+  .streak .dot{width:9px;height:9px;border-radius:50%}
+  .streak .sub{font-size:12px;margin-top:7px}
+  .streak.me .num{color:var(--accent)}
+  .streak.them .num{color:var(--gold)}
+  .streak .clock{font-variant-numeric:tabular-nums;font-size:16px;font-weight:600;
+    color:var(--accent);letter-spacing:.08em;margin-top:8px}
+  .sugg-list{margin-top:18px;display:flex;flex-direction:column;gap:8px}
+  .sugg-item{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;
+    padding:12px 14px;font-size:14px;line-height:1.5}
+  .streak .glow{position:absolute;right:-30px;top:-30px;width:90px;height:90px;
+    border-radius:50%;filter:blur(26px);opacity:.5;pointer-events:none}
+  .streak.me .glow{background:var(--accent)}
+  .streak.them .glow{background:var(--gold)}
+
+  .section-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+  .section-head h2{font-size:19px}
+  .link-btn{background:none;border:0;color:var(--accent);font-weight:600;font-size:13px;
+    padding:4px 2px}
+
+  .list{display:flex;flex-direction:column;gap:11px}
+
+  /* study / note items */
+  .item{display:block;width:100%;text-align:left;background:var(--surface);
+    border:1px solid var(--line);border-radius:var(--r);padding:15px 16px;transition:.16s;
+    box-shadow:var(--shadow)}
+  .item:hover{border-color:var(--line-2);transform:translateY(-1px)}
+  .item .passage{font-family:var(--ff-display);font-size:16px;font-weight:540}
+  .item .meta{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}
+  .badge{font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;
+    display:inline-flex;align-items:center;gap:5px;letter-spacing:.01em}
+  .badge svg{width:11px;height:11px}
+  .badge.shared{background:var(--accent-soft);color:var(--accent-deep)}
+  .badge.private{background:var(--surface-2);color:var(--muted);border:1px solid var(--line)}
+  .badge.gold{background:var(--gold-soft);color:var(--gold)}
+  :root[data-theme="dark"] .badge.shared,
+  :root:not([data-theme="light"]) .badge.shared{color:var(--accent)}
+  :root[data-theme="dark"] .badge.gold,
+  :root:not([data-theme="light"]) .badge.gold{color:var(--gold)}
+  .item .excerpt{color:var(--muted);font-size:13.5px;margin-top:8px;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+  /* messages */
+  .thread{display:flex;flex-direction:column;gap:10px}
+  .msg{max-width:82%;padding:10px 14px;border-radius:16px;font-size:14px;line-height:1.45;
+    white-space:pre-wrap}
+  .msg .t{font-size:10.5px;margin-top:4px;opacity:.7}
+  .msg.them{align-self:flex-start;background:var(--surface);border:1px solid var(--line);
+    border-bottom-left-radius:5px}
+  .msg.me{align-self:flex-end;background:var(--accent);color:var(--on-accent);
+    border-bottom-right-radius:5px}
+  .msg.pray{align-self:center;max-width:94%;text-align:center;background:var(--gold-soft);
+    color:var(--gold);font-weight:600;border-radius:12px;font-size:13px}
+  .composer{display:flex;gap:9px;align-items:flex-end;margin-top:4px}
+  .composer textarea{flex:1;min-width:0;resize:none;border:1px solid var(--line-2);
+    border-radius:14px;padding:11px 14px;background:var(--surface);line-height:1.4;
+    max-height:120px;outline:none}
+  .composer textarea:focus{border-color:var(--accent)}
+  .send-btn{width:44px;height:44px;flex:none;border-radius:50%;border:0;background:var(--accent);
+    color:var(--on-accent);display:grid;place-items:center}
+  .send-btn svg{width:19px;height:19px}
+
+  /* quick chips */
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{border:1px solid var(--line-2);background:var(--surface);border-radius:999px;
+    padding:8px 14px;font-size:13px;font-weight:500;color:var(--fg);transition:.16s}
+  .chip:hover{background:var(--surface-2);border-color:var(--accent)}
+
+  /* ---------- passcode lock ---------- */
+  .lock{position:fixed;inset:0;z-index:100;background:var(--bg);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:8px;padding:28px calc(22px + env(safe-area-inset-right,0px)) calc(28px + env(safe-area-inset-bottom,0px)) calc(22px + env(safe-area-inset-left,0px));
+    padding-top:calc(28px + env(safe-area-inset-top,0px))}
+  .lock .mark{width:48px;height:48px}
+  .lock h2{font-size:23px;margin-top:6px}
+  .lock .hint{color:var(--muted);font-size:14px;text-align:center;max-width:280px;min-height:20px}
+  .dots{display:flex;gap:15px;margin:22px 0 26px}
+  .dots .d{width:15px;height:15px;border-radius:50%;border:1.5px solid var(--line-2);
+    transition:.15s}
+  .dots .d.on{background:var(--accent);border-color:var(--accent);transform:scale(1.05)}
+  .dots.err{animation:shake .4s}
+  @keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+  .keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;width:100%;max-width:280px}
+  .key{aspect-ratio:1;max-width:80px;justify-self:center;width:100%;
+    border-radius:50%;border:1px solid var(--line);background:var(--surface);
+    font-size:25px;font-family:var(--ff-display);font-weight:500;transition:.12s;
+    display:grid;place-items:center}
+  .key:hover{background:var(--surface-2)}
+  .key:active{transform:scale(.94);background:var(--accent-soft)}
+  .key.fn{font-size:13px;font-family:var(--ff-body);font-weight:600;color:var(--muted);
+    border:0;background:none;box-shadow:none}
+  .key.fn:hover{color:var(--fg);background:none}
+  .key.blank{border:0;background:none;pointer-events:none}
+  .forgot{margin-top:22px;background:none;border:0;color:var(--muted);font-size:13px;
+    font-weight:600;padding:8px;text-decoration:underline;text-underline-offset:3px}
+  .forgot:hover{color:var(--fg)}
+  .recoverybox{display:flex;flex-direction:column;gap:12px;width:100%;max-width:280px;margin-top:6px}
+  .recoverybox input{border:1px solid var(--line-2);border-radius:14px;padding:14px 16px;
+    background:var(--surface);text-align:center;font-size:17px;outline:none}
+  .recoverybox input:focus{border-color:var(--accent)}
+  .picker{display:flex;flex-direction:column;gap:12px;width:100%;max-width:300px;margin-top:14px}
+  .pick-btn{display:flex;align-items:center;gap:14px;width:100%;padding:15px 18px;border-radius:16px;
+    border:1px solid var(--line);background:var(--surface);font-size:18px;font-weight:600;
+    font-family:var(--ff-display);color:var(--fg);transition:.16s;box-shadow:var(--shadow)}
+  .pick-btn:hover{border-color:var(--accent);transform:translateY(-1px)}
+  .pick-ava{width:40px;height:40px;border-radius:50%;flex:none;display:grid;place-items:center;
+    font-size:18px;color:#fff;font-family:var(--ff-display);
+    background:linear-gradient(160deg,var(--accent),var(--accent-deep))}
+  .pick-btn[data-name="TJ"] .pick-ava{background:linear-gradient(160deg,var(--gold),#a86f28)}
+  .pickback{margin-top:20px;background:none;border:0;color:var(--muted);font-size:13px;
+    font-weight:600;padding:8px}
+  .pickback:hover{color:var(--fg)}
+  #secretSpot{position:absolute;left:0;bottom:0;width:62px;height:62px;
+    padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);
+    background:transparent;border:0;opacity:0;cursor:default;z-index:5;
+    -webkit-tap-highlight-color:transparent}
+
+  /* ---------- help / panic overlay ---------- */
+  .help-overlay{position:fixed;inset:0;z-index:90;color:#F3EFE8;overflow-y:auto;
+    display:flex;flex-direction:column;gap:18px;
+    padding:calc(24px + env(safe-area-inset-top,0px)) calc(22px + env(safe-area-inset-right,0px)) calc(26px + env(safe-area-inset-bottom,0px)) calc(22px + env(safe-area-inset-left,0px));
+    background:linear-gradient(170deg,#0A1033 0%,#1B1840 42%,#3E2B4B 72%,#8A4C40 100%)}
+  .help-overlay .stars{position:absolute;inset:0;pointer-events:none;opacity:.6}
+  .help-overlay .top{display:flex;justify-content:space-between;align-items:center;
+    position:relative;z-index:2}
+  .help-overlay .top .eyebrow{color:rgba(243,239,232,.7)}
+  .close-x{width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.22);
+    background:rgba(255,255,255,.08);color:#F3EFE8;display:grid;place-items:center}
+  .close-x svg{width:18px;height:18px}
+  .help-body{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;
+    text-align:center;gap:18px;position:relative;z-index:2;padding-top:4px}
+
+  .breath{position:relative;width:184px;height:184px;display:grid;place-items:center;flex:none}
+  .breath .halo{position:absolute;inset:0;border-radius:50%;
+    background:radial-gradient(circle,rgba(246,214,160,.4),rgba(246,214,160,0) 68%);
+    animation:breathe 8s ease-in-out infinite}
+  .breath .core{width:110px;height:110px;border-radius:50%;
+    background:radial-gradient(circle at 38% 34%,#FBE6C0,#E9A765 70%,#C77B4A);
+    box-shadow:0 0 50px rgba(246,214,160,.5);animation:breathe 8s ease-in-out infinite}
+  .breath .word{position:absolute;font-family:var(--ff-display);font-size:19px;
+    color:#2A1A14;font-weight:600;letter-spacing:.02em}
+  @keyframes breathe{0%{transform:scale(.72)}50%{transform:scale(1.12)}100%{transform:scale(.72)}}
+
+  .help-scripture{font-family:var(--ff-display);font-size:21px;line-height:1.42;
+    font-weight:420;max-width:30ch;min-height:2.6em;transition:opacity .5s}
+  .help-scripture .ref{display:block;font-family:var(--ff-body);font-size:12.5px;
+    letter-spacing:.12em;text-transform:uppercase;color:rgba(243,239,232,.65);
+    font-style:normal;margin-top:12px;font-weight:600}
+
+  .help-actions{position:relative;z-index:2;display:flex;flex-direction:column;gap:10px;
+    width:100%;max-width:360px;margin:auto auto 0}
+  .help-actions .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .nowplaying{display:flex;align-items:center;gap:8px;justify-content:center;
+    font-size:13px;font-weight:600;color:rgba(243,239,232,.8)}
+  .nowplaying .tnote{color:#F6D6A0}
+  .hbtn{border-radius:14px;border:1px solid rgba(255,255,255,.2);
+    background:rgba(255,255,255,.1);color:#F3EFE8;padding:14px;font-weight:600;font-size:14px;
+    display:flex;align-items:center;justify-content:center;gap:9px;transition:.16s;
+    backdrop-filter:blur(4px)}
+  .hbtn svg{width:18px;height:18px}
+  .hbtn:hover{background:rgba(255,255,255,.18)}
+  .hbtn.music.on{background:#F6D6A0;color:#2A1A14;border-color:#F6D6A0}
+  .hbtn.primary{background:#F3EFE8;color:#2A1A14;border-color:#F3EFE8;font-weight:700}
+  .hbtn.primary:hover{background:#fff}
+  .hbtn.wide{grid-column:1/-1}
+  .trackbar{display:flex;align-items:center;gap:10px;justify-content:center;
+    background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);
+    border-radius:14px;padding:7px 9px;backdrop-filter:blur(4px)}
+  .trackbar .tnav{width:34px;height:34px;flex:none;border-radius:50%;border:0;
+    background:rgba(255,255,255,.1);color:#F3EFE8;font-size:18px;line-height:1;
+    display:grid;place-items:center}
+  .trackbar .tnav:hover{background:rgba(255,255,255,.2)}
+  .trackbar .tinfo{flex:1;min-width:0;display:flex;align-items:center;gap:8px;
+    justify-content:center;font-size:13.5px;font-weight:600;color:#F3EFE8;
+    overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .trackbar .tnote{color:#F6D6A0;flex:none}
+  .help-doing{position:relative;z-index:2;max-width:360px;margin-inline:auto;
+    color:rgba(243,239,232,.9);font-size:14.5px;line-height:1.7;text-align:left;
+    background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);
+    border-radius:16px;padding:16px 18px;backdrop-filter:blur(4px)}
+  .help-doing b{color:#F6D6A0;font-weight:600}
+  .help-doing .d-row{display:flex;gap:11px;align-items:flex-start;margin:7px 0}
+  .help-doing .d-row .n{font-family:var(--ff-display);color:#F6D6A0;font-size:15px;flex:none;
+    width:18px}
+
+  /* ---------- modal sheet ---------- */
+  .scrim{position:fixed;inset:0;z-index:70;background:rgba(10,16,14,.5);
+    display:flex;align-items:flex-end;justify-content:center;
+    backdrop-filter:blur(2px)}
+  .scrim[hidden]{display:none}
+  .sheet{width:100%;max-width:var(--maxw);max-height:90vh;overflow-y:auto;
+    background:var(--surface);border-radius:22px 22px 0 0;
+    border:1px solid var(--line);border-bottom:0;box-shadow:var(--shadow-lg);
+    padding:20px max(20px,env(safe-area-inset-right,0px)) calc(22px + env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px));
+    animation:slideup .28s cubic-bezier(.2,.8,.2,1)}
+  @keyframes slideup{from{transform:translateY(100%)}to{transform:translateY(0)}}
+  .sheet .grab{width:38px;height:4px;border-radius:2px;background:var(--line-2);
+    margin:0 auto 16px}
+  .sheet h2{font-size:21px;margin-bottom:4px}
+  .field{display:flex;flex-direction:column;gap:6px;margin-top:14px}
+  .field label{font-size:12.5px;font-weight:600;color:var(--muted);letter-spacing:.01em}
+  .field input,.field textarea{border:1px solid var(--line-2);border-radius:12px;
+    padding:12px 14px;background:var(--surface-2);outline:none;line-height:1.5}
+  .field input:focus,.field textarea:focus{border-color:var(--accent);background:var(--surface)}
+  .field textarea{resize:vertical;min-height:90px}
+  .toggle-row{display:flex;gap:10px;margin-top:14px}
+  .toggle-opt{flex:1;border:1.5px solid var(--line);border-radius:13px;padding:13px;
+    text-align:left;background:var(--surface-2);transition:.16s}
+  .toggle-opt .th{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px}
+  .toggle-opt .th svg{width:16px;height:16px}
+  .toggle-opt .td{font-size:12px;color:var(--muted);margin-top:4px}
+  .toggle-opt[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+  :root[data-theme="dark"] .toggle-opt[aria-pressed="true"] .td,
+  :root:not([data-theme="light"]) .toggle-opt[aria-pressed="true"] .td{color:var(--fg)}
+
+  /* detail view */
+  .detail-passage{font-family:var(--ff-display);font-size:16px;font-style:italic;
+    line-height:1.5;color:var(--fg);background:var(--surface-2);border-radius:12px;
+    padding:14px 16px;border-left:3px solid var(--accent)}
+  .note-body{white-space:pre-wrap;line-height:1.65;font-size:15px}
+
+  .tempentry{display:flex;align-items:center;gap:12px;width:100%;text-align:left;
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--r);
+    padding:16px;box-shadow:var(--shadow);transition:.16s}
+  .tempentry:hover{border-color:var(--line-2);transform:translateY(-1px)}
+  .tempentry .te-title{font-family:var(--ff-display);font-size:16px;font-weight:540}
+  .tempentry .te-sub{font-size:12.5px;color:var(--muted);margin-top:3px}
+  .tempentry .te-lock{font-size:17px;flex:none;opacity:.75}
+  .privacy-note{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);
+    background:var(--surface-2);border:1px solid var(--line);border-radius:12px;
+    padding:10px 14px;margin-top:-6px}
+  .empty{text-align:center;color:var(--muted);padding:26px 16px;font-size:14px}
+  .empty svg{width:30px;height:30px;color:var(--faint);margin-bottom:8px}
+
+  .foot-note{font-size:11.5px;color:var(--faint);text-align:center;padding:4px 10px 0;
+    line-height:1.5}
+
+  @media (prefers-reduced-motion:reduce){
+    *{animation-duration:.001s!important;animation-iteration-count:1!important}
+  }
+</style>
+
+<!-- ============ PASSCODE LOCK ============ -->
+<div class="lock" id="lock">
+  <svg class="mark" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+    <circle cx="24" cy="24" r="22" stroke="var(--accent)" stroke-width="2"/>
+    <path d="M24 12c3 5 9 6 9 13a9 9 0 11-18 0c0-7 6-8 9-13z" fill="var(--gold)" opacity=".9"/>
+  </svg>
+  <h2 id="lockTitle">Welcome back</h2>
+  <p class="hint" id="lockHint">Tap your name to carry on.</p>
+  <div class="picker" id="picker" hidden>
+    <button class="pick-btn" data-name="James"><span class="pick-ava">J</span>James</button>
+    <button class="pick-btn" data-name="TJ"><span class="pick-ava">T</span>TJ</button>
+  </div>
+  <div class="dots" id="dots" aria-hidden="true"></div>
+  <div class="keypad" id="keypad"></div>
+  <div class="recoverybox" id="recoveryBox" hidden>
+    <input type="text" id="recoveryInput" placeholder="Enter word" autocomplete="off" autocapitalize="none" spellcheck="false">
+    <button class="btn btn-primary btn-full" id="recoverySubmit">Go</button>
+  </div>
+  <button class="pickback" id="pickBack" hidden>‹ Not you? Choose again</button>
+  <button id="secretSpot" aria-hidden="true" tabindex="-1"></button>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app" hidden>
+  <header class="topbar">
+    <div class="topbar-in">
+      <div class="brand">
+        <svg class="mark" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+          <circle cx="24" cy="24" r="22" stroke="var(--accent)" stroke-width="2.4"/>
+          <path d="M24 13c2.8 4.6 8.4 5.6 8.4 12a8.4 8.4 0 11-16.8 0c0-6.4 5.6-7.4 8.4-12z" fill="var(--gold)"/>
+        </svg>
+        Alongside
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="icon-btn" id="lockBtn" aria-label="Lock / switch person" title="Lock / switch person">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>
+        </button>
+        <button class="icon-btn" id="suggestBtn" aria-label="Suggest an idea" title="Suggest an idea">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 00-4 10.5c.7.7 1 1.3 1 2.5h6c0-1.2.3-1.8 1-2.5A6 6 0 0012 3z"/></svg>
+        </button>
+        <button class="icon-btn" id="themeBtn" aria-label="Toggle theme" title="Theme">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2 12h2M20 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- HOME -->
+  <section class="screen" id="screen-home">
+    <div class="greet">
+      <p class="eyebrow" id="timeGreet">Good morning</p>
+      <h1 id="greetName">Hey, friend</h1>
+      <p class="verse" id="verseText"></p>
+      <p class="ref eyebrow" id="verseRef"></p>
+    </div>
+
+    <div class="card streak me pad">
+      <span class="glow"></span>
+      <div class="who"><span class="dot" style="background:var(--accent)"></span>
+        <span class="small" style="font-weight:600" id="meLabel">You</span>
+        <span class="badge private" style="margin-left:auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>Just you</span></div>
+      <div class="ring"><span class="num tnum" id="meDays">0</span><span class="unit" id="meUnit">days</span></div>
+      <div class="clock tnum" id="meClock" hidden>00:00:00</div>
+      <p class="sub muted" id="meSub">standing strong</p>
+      <div class="row" style="margin-top:14px;gap:10px;align-items:center;flex-wrap:wrap">
+        <button class="btn btn-ghost btn-sm" id="meReset">Reset</button>
+        <button class="link-btn" id="resetsLink" hidden>What I've learned ›</button>
+      </div>
+    </div>
+
+    <div>
+      <p class="eyebrow" style="margin-bottom:10px">If you're wobbling</p>
+      <button class="btn btn-full" id="homeHelp"
+        style="background:linear-gradient(160deg,var(--help),var(--help-deep));color:#fff;padding:16px;font-size:15.5px;box-shadow:0 8px 20px color-mix(in srgb,var(--help) 40%,transparent)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 2v6M12 8c-3.5 0-6 2.5-6 6a6 6 0 0012 0c0-3.5-2.5-6-6-6z"/><path d="M9.5 14a2.5 2.5 0 005 0"/></svg>
+        I need help right now
+      </button>
+    </div>
+
+    <div class="card pad">
+      <div class="between" style="margin-bottom:12px">
+        <h2 style="font-size:18px">Today together</h2>
+        <span class="badge gold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M3 12h18"/></svg>Shared</span>
+      </div>
+      <div class="chips">
+        <button class="chip" data-go="studies">📖 Open our study</button>
+        <button class="chip" data-go="messages">💬 Send a word</button>
+        <button class="chip" id="prayChip">🙏 I'm praying now</button>
+      </div>
+    </div>
+    <button class="tempentry" id="tempCard">
+      <div class="grow">
+        <div class="te-title">Your biggest temptations</div>
+        <div class="te-sub">Name them · pray against them · plan around them</div>
+      </div>
+      <span class="te-lock" aria-hidden="true">🔒</span>
+    </button>
+    <p class="foot-note">Scripture shown in the New Living Translation (NLT), © Tyndale House Foundation. Used by permission.</p>
+  </section>
+
+  <!-- STUDIES -->
+  <section class="screen" id="screen-studies" hidden>
+    <div class="section-head">
+      <div><p class="eyebrow">Together in the Word</p><h2>Bible studies</h2></div>
+      <button class="link-btn" id="addStudy">+ New</button>
+    </div>
+    <p class="small muted" style="margin-top:-8px">Studies you're walking through side by side. Paste a passage and your thoughts from your Bible app, or start fresh.</p>
+    <div class="list" id="studyList"></div>
+  </section>
+
+  <!-- NOTES -->
+  <section class="screen" id="screen-notes" hidden>
+    <div class="section-head">
+      <div><p class="eyebrow">Honest reflections</p><h2>Notes</h2></div>
+      <button class="link-btn" id="addNote">+ New</button>
+    </div>
+    <p class="small muted" style="margin-top:-8px">Every note is yours. Mark one <b style="color:var(--accent)">Shared</b> when you want your mate to see it and pray with you, or keep it <b>Private</b> — just between you and God.</p>
+    <div class="list" id="noteList"></div>
+  </section>
+
+  <!-- MESSAGES -->
+  <section class="screen" id="screen-messages" hidden>
+    <div class="section-head">
+      <div><p class="eyebrow">A word in season</p><h2>Encouragement</h2></div>
+    </div>
+    <div class="thread" id="thread"></div>
+    <div class="composer">
+      <textarea id="msgInput" rows="1" placeholder="Send something kind…"></textarea>
+      <button class="send-btn" id="msgSend" aria-label="Send">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+      </button>
+    </div>
+    <p class="foot-note">This prototype stores everything on this one device. A shared, two-phone version would need a secure backend so messages and shared notes sync between you.</p>
+  </section>
+
+  <!-- DETAIL -->
+  <section class="screen" id="screen-temptations" hidden>
+    <button class="link-btn" id="tempBack" style="align-self:flex-start">‹ Back</button>
+    <div class="section-head">
+      <div><p class="eyebrow">Honest and private</p><h2>Your temptations</h2></div>
+      <button class="link-btn" id="addTemp">+ New</button>
+    </div>
+    <div class="privacy-note" id="tempPrivacy"></div>
+    <div class="list" id="tempList"></div>
+  </section>
+
+  <section class="screen" id="screen-resets" hidden>
+    <button class="link-btn" id="resetsBack" style="align-self:flex-start">‹ Back</button>
+    <div class="section-head"><div><p class="eyebrow">Just for you</p><h2>What I've learned</h2></div></div>
+    <div class="privacy-note" id="resetsPrivacy"></div>
+    <div class="list" id="resetsList"></div>
+  </section>
+
+  <section class="screen" id="screen-detail" hidden>
+    <button class="link-btn" id="detailBack" style="align-self:flex-start">‹ Back</button>
+    <div id="detailContent"></div>
+  </section>
+
+  <nav class="tabbar">
+    <div class="tabbar-in">
+      <button class="tab" data-tab="home" aria-current="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>Home</button>
+      <button class="tab" data-tab="studies">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 012-2h12v18H6a2 2 0 01-2-2z"/><path d="M18 3v18"/><path d="M8 7h6M8 11h6"/></svg>Studies</button>
+      <button class="tab help" data-tab="help">
+        <span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v6M12 9c-3.5 0-6 2.5-6 6a6 6 0 0012 0c0-3.5-2.5-6-6-6z"/><path d="M9.5 15a2.5 2.5 0 005 0"/></svg></span>
+        <span>Help</span></button>
+      <button class="tab" data-tab="notes">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4"/><path d="M9 12h6M9 16h4"/></svg>Notes</button>
+      <button class="tab" data-tab="messages">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8 8 0 01-11.5 7.2L4 20l1.3-5A8 8 0 1121 11.5z"/></svg>Msgs</button>
+    </div>
+  </nav>
+</div>
+
+<!-- ============ HELP OVERLAY ============ -->
+<div class="help-overlay" id="help" hidden>
+  <canvas class="stars" id="stars"></canvas>
+  <div class="top">
+    <span class="eyebrow">You're not alone in this</span>
+    <button class="close-x" id="helpClose" aria-label="Close">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="help-body">
+    <div class="breath"><span class="halo"></span><span class="core"></span><span class="word" id="breathWord">Breathe</span></div>
+    <p class="help-scripture" id="helpScripture"></p>
+  </div>
+  <div class="help-doing" id="helpDoing">
+    <div class="d-row"><span class="n">1</span><span>Stand up and <b>leave the room</b> you're in right now.</span></div>
+    <div class="d-row"><span class="n">2</span><span>Breathe with the light above — in as it grows, out as it shrinks.</span></div>
+    <div class="d-row"><span class="n">3</span><span>Say it out loud: <b>"This is not who I am anymore."</b></span></div>
+    <div class="d-row"><span class="n">4</span><span>Do one small thing — drink water, 10 press-ups, step outside.</span></div>
+  </div>
+  <div class="help-actions">
+    <div class="nowplaying" id="nowPlaying"><span class="tnote">♪</span><span id="trackTitle">Worship playing</span></div>
+    <button class="hbtn wide" id="tellBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8 8 0 01-11.5 7.2L4 20l1.3-5A8 8 0 1121 11.5z"/></svg>
+      Tell my mate
+    </button>
+    <button class="hbtn primary wide" id="throughBtn">I'm through it — thank You, Lord</button>
+  </div>
+</div>
+
+<!-- ============ MODAL SHEET ============ -->
+<div class="scrim" id="scrim" hidden><div class="sheet" id="sheet"></div></div>
+
+<audio id="worshipAudio" loop></audio>
+
+<script>
+"use strict";
+
+/* ---------------- storage (per-viewer, best effort) ---------------- */
+var KEY="alongside.v2";
+function loadStore(){try{var r=localStorage.getItem(KEY);return r?JSON.parse(r):null;}catch(e){return null;}}
+function saveStore(){try{localStorage.setItem(KEY,JSON.stringify(store));}catch(e){}}
+function save(){try{if(currentProfile){store.profiles[currentProfile]=state;saveStore();}}catch(e){}}
+
+var SEED={
+  passcode:null,
+  meName:"James", themName:"TJ",
+  meClean:null, themClean:null,
+  studies:[
+    {id:"s1",passage:"Psalm 51",title:"A clean heart",
+     scripture:"Create in me a clean heart, O God. Renew a loyal spirit within me. Do not banish me from your presence, and don't take your Holy Spirit from me.",
+     ref:"Psalm 51:10-11 (NLT)",
+     notes:"David fell hard — and still ran toward God, not away from Him. That's the move. Shame says hide; grace says come home.",
+     date:Date.now()-1000*60*60*24*2, example:true},
+    {id:"s2",passage:"1 Corinthians 10",title:"There's always a way out",
+     scripture:"The temptations in your life are no different from what others experience. And God is faithful. He will not allow the temptation to be more than you can stand. When you are tempted, he will show you a way out so that you can endure.",
+     ref:"1 Corinthians 10:13 (NLT)",
+     notes:"Two promises here: it's never too big to bear, and there's always an exit. When it hits, my job is to look for the door He's already made.",
+     date:Date.now()-1000*60*60*24*6, example:true}
+  ],
+  notes:[
+    {id:"n1",title:"Where I keep slipping",
+     body:"Late nights when I'm tired and alone are the hardest. Writing it down so I stop pretending there's no pattern.\n\nPlan: phone out of the bedroom after 10pm.",
+     shared:false,date:Date.now()-1000*60*60*24*1, example:true},
+    {id:"n2",title:"Grateful today",
+     body:"Feeling lighter after Sunday. Grateful for a mate who knows the real stuff and still shows up. Please pray I'd stay honest and not drift back into hiding.",
+     shared:true,date:Date.now()-1000*60*60*8, example:true}
+  ],
+  messages:[
+    {id:"m1",from:"them",text:"James — I built this for you, mate. You trusted me with something hard, and I want to walk it with you, not watch from the sidelines. Here's how it works 👇",time:Date.now()-1000*60*60*3},
+    {id:"m2",from:"them",text:"• The counter on your home screen tracks how long you've been standing strong. Set your start date, and if you slip just press reset — no shame, that's the whole point. You'll see mine too, so we're in it together.\n• Bible studies we can work through side by side.\n• Notes are yours — keep one private, just you and God, or mark it shared when you want me to see it and pray.\n• This chat is here for a word whenever you need one.\n• And the big one: the Help button in the middle. The moment you feel it rising, press it. Worship plays, Scripture steadies you, and one tap tells me to pray for you right then.",time:Date.now()-1000*60*60*3+1000},
+    {id:"m3",from:"them",text:"You're not alone in this. One day at a time. 🙏",time:Date.now()-1000*60*60*3+2000}
+  ],
+  temptations:[
+    {id:"t1",what:"Scrolling on my phone late at night when I can't sleep",
+     prayer:"Father, when I reach for my phone in the dark, remind me I'm already held by You. Still my restless heart and let me reach for You instead of the screen. In Jesus' name, amen.",
+     plan:"Charger lives in the kitchen now. Phone goes on it by 10:30pm. If I'm still awake, I read a Psalm instead of picking it up.",
+     date:Date.now()-1000*60*60*24*1, example:true}
+  ]
+};
+
+var store=loadStore()||{profiles:{}};
+var currentProfile=null;
+var state=null;
+function newProfile(name){
+  var other=name==="James"?"TJ":"James";
+  var p=JSON.parse(JSON.stringify(SEED));
+  p.meName=name;p.themName=other;p.passcode=null;p.meClean=null;
+  return p;
+}
+function normalize(p){
+  if(!Array.isArray(p.temptations))p.temptations=[];
+  if(!Array.isArray(p.suggestions))p.suggestions=[];
+  if(!Array.isArray(p.studies))p.studies=[];
+  if(!Array.isArray(p.notes))p.notes=[];
+  if(!Array.isArray(p.messages))p.messages=[];
+  if(!Array.isArray(p.resets))p.resets=[];
+  return p;
+}
+
+/* ---------------- scripture ---------------- */
+var VERSES=[
+  {t:"The temptations in your life are no different from what others experience. And God is faithful. He will not allow the temptation to be more than you can stand. When you are tempted, he will show you a way out so that you can endure.",r:"1 Corinthians 10:13",now:true},
+  {t:"So humble yourselves before God. Resist the devil, and he will flee from you.",r:"James 4:7",now:true},
+  {t:"God is our refuge and strength, always ready to help in times of trouble.",r:"Psalm 46:1",now:true},
+  {t:"The Lord is close to the brokenhearted; he rescues those whose spirits are crushed.",r:"Psalm 34:18",now:true},
+  {t:"Run from anything that stimulates youthful lusts. Instead, pursue righteous living, faithfulness, love, and peace. Enjoy the companionship of those who call on the Lord with pure hearts.",r:"2 Timothy 2:22",now:true},
+  {t:"For I can do everything through Christ, who gives me strength.",r:"Philippians 4:13",now:true},
+  {t:"This means that anyone who belongs to Christ has become a new person. The old life is gone; a new life has begun!",r:"2 Corinthians 5:17",now:true},
+  {t:"So I say, let the Holy Spirit guide your lives. Then you won't be doing what your sinful nature craves.",r:"Galatians 5:16",now:true},
+  {t:"Don't you realize that your body is the temple of the Holy Spirit, who lives in you and was given to you by God? You do not belong to yourself.",r:"1 Corinthians 6:19",now:true},
+  {t:"But if we confess our sins to him, he is faithful and just to forgive us our sins and to cleanse us from all wickedness.",r:"1 John 1:9",now:true},
+  {t:"This High Priest of ours understands our weaknesses, for he faced all of the same testings we do, yet he did not sin. So let us come boldly to the throne of our gracious God. There we will receive his mercy, and we will find grace to help us when we need it most.",r:"Hebrews 4:15-16",now:true},
+  {t:"Create in me a clean heart, O God. Renew a loyal spirit within me.",r:"Psalm 51:10",now:true},
+  {t:"So now there is no condemnation for those who belong to Christ Jesus.",r:"Romans 8:1",now:true},
+  {t:"Then Jesus said, \"Come to me, all of you who are weary and carry heavy burdens, and I will give you rest.\"",r:"Matthew 11:28",now:true},
+  {t:"How can a young person stay pure? By obeying your word.",r:"Psalm 119:9"},
+  {t:"Don't copy the behavior and customs of this world, but let God transform you into a new person by changing the way you think. Then you will learn to know God's will for you, which is good and pleasing and perfect.",r:"Romans 12:2"},
+  {t:"The faithful love of the Lord never ends! His mercies never cease. Great is his faithfulness; his mercies begin afresh each morning.",r:"Lamentations 3:22-23"},
+  {t:"But those who trust in the Lord will find new strength. They will soar high on wings like eagles. They will run and not grow weary. They will walk and not faint.",r:"Isaiah 40:31"},
+  {t:"So let's not get tired of doing what is good. At just the right time we will reap a harvest of blessing if we don't give up.",r:"Galatians 6:9"},
+  {t:"And I am certain that God, who began the good work within you, will continue his work until it is finally finished on the day when Christ Jesus returns.",r:"Philippians 1:6"},
+  {t:"Give all your worries and cares to God, for he cares about you.",r:"1 Peter 5:7"},
+  {t:"The godly may trip seven times, but they get up again, but one disaster is enough to overthrow the wicked.",r:"Proverbs 24:16"}
+];
+var HELP_VERSES=VERSES.filter(function(v){return v.now;});
+var TRACKS=[
+  {file:"track4.mp3",title:"God I'm Just Grateful"},
+  {file:"track1.mp3",title:"Track 2"},
+  {file:"track2.mp3",title:"Track 3"},
+  {file:"track3.mp3",title:"Track 4"},
+  {file:"track5.mp3",title:"Track 5"}
+];
+function verseOfDay(){var d=Math.floor(Date.now()/86400000);return VERSES[d%VERSES.length];}
+
+/* ---------------- helpers ---------------- */
+function $(s){return document.querySelector(s);}
+function el(id){return document.getElementById(id);}
+function esc(s){return(s||"").replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+function daysSince(ts){return Math.max(0,Math.floor((Date.now()-ts)/86400000));}
+function hoursSince(ts){return Math.max(0,Math.floor((Date.now()-ts)/3600000));}
+function fmtTime(ts){var d=new Date(ts),now=new Date();
+  var sameDay=d.toDateString()===now.toDateString();
+  var opt=sameDay?{hour:"numeric",minute:"2-digit"}:{month:"short",day:"numeric"};
+  try{return d.toLocaleString([],opt);}catch(e){return "";}}
+function uid(){return "x"+Math.random().toString(36).slice(2,9);}
+
+/* ---------------- passcode ---------------- */
+var PIN_LEN=6, MASTER_WORD="monkey";
+var entered="", lockMode="pick", firstEntry="";
+function buildKeypad(){
+  var kp=el("keypad");kp.innerHTML="";
+  var keys=["1","2","3","4","5","6","7","8","9","skip","0","del"];
+  keys.forEach(function(k){
+    var b=document.createElement("button");
+    if(k==="del"){b.className="key fn";b.textContent="Delete";b.onclick=delDigit;}
+    else if(k==="skip"){b.className="key blank";}
+    else{b.className="key";b.textContent=k;b.onclick=function(){pushDigit(k);};}
+    kp.appendChild(b);
+  });
+}
+function renderDots(){
+  var d=el("dots");d.innerHTML="";
+  for(var i=0;i<PIN_LEN;i++){var s=document.createElement("span");
+    s.className="d"+(i<entered.length?" on":"");d.appendChild(s);}
+}
+function inPinMode(){return lockMode==="enter"||lockMode==="set"||lockMode==="confirm";}
+function pushDigit(n){ if(!inPinMode())return; if(entered.length>=PIN_LEN)return; entered+=n; renderDots(); if(entered.length===PIN_LEN)setTimeout(submitCode,180);}
+function delDigit(){entered=entered.slice(0,-1);renderDots();}
+function shakeDots(){var d=el("dots");d.classList.add("err");setTimeout(function(){d.classList.remove("err");},450);}
+function fail(msg){shakeDots();entered="";renderDots();el("lockHint").textContent=msg;}
+
+/* --- screen toggles within the lock --- */
+function showPicker(){
+  lockMode="pick"; currentProfile=null; state=null; entered=""; firstEntry="";
+  el("picker").hidden=false;
+  el("dots").hidden=true; el("keypad").hidden=true; el("recoveryBox").hidden=true;
+  el("pickBack").hidden=true; el("secretSpot").hidden=true;
+  el("lockTitle").textContent="Who are you?";
+  el("lockHint").textContent="Tap your name to carry on.";
+}
+function showKeypadScreen(){
+  el("picker").hidden=true;
+  el("dots").hidden=false; el("keypad").hidden=false; el("recoveryBox").hidden=true;
+  el("pickBack").hidden=false; el("secretSpot").hidden=false;
+  renderDots();
+}
+function selectProfile(name){
+  currentProfile=name; entered=""; firstEntry="";
+  var p=store.profiles[name];
+  if(p && p.passcode && p.passcode.length===PIN_LEN){
+    state=normalize(p); lockMode="enter";
+    el("lockTitle").textContent="Welcome back, "+name;
+    el("lockHint").textContent="Enter your passcode";
+  } else {
+    state=normalize(p||newProfile(name));
+    if(!(state.passcode&&state.passcode.length===PIN_LEN))state.passcode=null;
+    lockMode="set";
+    el("lockTitle").textContent="Set "+name+"'s passcode";
+    el("lockHint").textContent="Pick "+PIN_LEN+" digits — you'll use these to get in.";
+  }
+  showKeypadScreen();
+}
+function submitCode(){
+  if(lockMode==="enter"){
+    if(entered===state.passcode)unlock();
+    else fail("That's not it — try again");
+  } else if(lockMode==="set"){
+    firstEntry=entered;entered="";renderDots();lockMode="confirm";
+    el("lockTitle").textContent="Confirm it";el("lockHint").textContent="Enter the same "+PIN_LEN+" digits again";
+  } else if(lockMode==="confirm"){
+    if(entered===firstEntry){
+      state.passcode=firstEntry;save();unlock();
+    } else {
+      entered="";firstEntry="";renderDots();lockMode="set";shakeDots();
+      el("lockTitle").textContent="Set "+currentProfile+"'s passcode";el("lockHint").textContent="Those didn't match. Pick "+PIN_LEN+" digits.";
+    }
+  }
+}
+function showKeypad(on){
+  el("keypad").hidden=!on; el("dots").hidden=!on; el("recoveryBox").hidden=on;
+}
+function onSecret(){
+  if(lockMode==="pick")return;
+  if(lockMode==="master"){
+    lockMode=(state&&state.passcode)?"enter":"set"; showKeypad(true);
+    if(lockMode==="enter"){el("lockTitle").textContent="Welcome back, "+currentProfile;el("lockHint").textContent="Enter your passcode";}
+    else{el("lockTitle").textContent="Set "+currentProfile+"'s passcode";el("lockHint").textContent="Pick "+PIN_LEN+" digits.";}
+    return;
+  }
+  lockMode="master"; showKeypad(false);
+  el("lockTitle").textContent="";
+  el("lockHint").textContent="Enter word";
+  el("recoveryInput").value=""; el("recoverySubmit").textContent="Go";
+  setTimeout(function(){try{el("recoveryInput").focus();}catch(e){}},60);
+}
+function onRecoverySubmit(){
+  var val=el("recoveryInput").value.trim().toLowerCase();
+  if(lockMode==="master"){
+    if(val===MASTER_WORD){ if(!state)state=normalize(newProfile(currentProfile||"James")); showKeypad(true); unlock(); }
+    else{el("recoveryInput").value="";el("lockHint").textContent="Enter word";}
+  }
+}
+function initLock(){ buildKeypad(); showPicker(); }
+function lockApp(){ el("app").hidden=true; el("lock").hidden=false; if(clockTimer){clearInterval(clockTimer);clockTimer=null;} initLock(); }
+function unlock(){ save(); el("lock").hidden=true; el("app").hidden=false; renderAll(); }
+
+document.addEventListener("keydown",function(e){
+  if(!el("lock")||el("lock").hidden)return;
+  if(el("keypad").hidden)return;
+  if(/^[0-9]$/.test(e.key))pushDigit(e.key);
+  else if(e.key==="Backspace")delDigit();
+});
+
+/* ---------------- navigation ---------------- */
+var screens=["home","studies","notes","messages","temptations","resets","detail"];
+function go(name){
+  if(name==="help"){openHelp();return;}
+  screens.forEach(function(s){var n=el("screen-"+s);if(n)n.hidden=(s!==name);});
+  document.querySelectorAll(".tab").forEach(function(t){
+    t.setAttribute("aria-current", t.dataset.tab===name?"true":"false");
+  });
+  window.scrollTo(0,0);
+}
+document.querySelectorAll(".tab").forEach(function(t){
+  t.addEventListener("click",function(){go(t.dataset.tab);});
+});
+
+/* ---------------- render: home ---------------- */
+function renderHome(){
+  var h=new Date().getHours();
+  el("timeGreet").textContent = h<12?"Good morning":h<18?"Good afternoon":"Good evening";
+  el("greetName").textContent = "Hey, "+(state.meName&&state.meName!=="You"?state.meName:"friend");
+  var v=verseOfDay();
+  el("verseText").textContent="“"+v.t+"”";
+  el("verseRef").textContent=v.r+" · NLT";
+
+  el("meLabel").textContent=state.meName;
+
+  if(state.meClean==null){
+    el("meDays").textContent="—"; el("meUnit").textContent="";
+    el("meClock").hidden=true;
+    el("meSub").textContent="tap to set your start date";
+    el("meReset").textContent="Set start date";
+    if(clockTimer){clearInterval(clockTimer);clockTimer=null;}
+  } else {
+    el("meSub").textContent= daysSince(state.meClean)===0?"today's a fresh start":"standing strong";
+    el("meReset").textContent="Reset";
+    startClock();
+  }
+  el("resetsLink").hidden = !(state.resets && state.resets.length);
+}
+var clockTimer=null;
+function pad2(n){return (n<10?"0":"")+n;}
+function tickClock(){
+  if(state.meClean==null)return;
+  var ms=Date.now()-state.meClean; if(ms<0)ms=0;
+  var days=Math.floor(ms/86400000), rem=ms%86400000;
+  var hh=Math.floor(rem/3600000), mm=Math.floor((rem%3600000)/60000), ss=Math.floor((rem%60000)/1000);
+  el("meDays").textContent=days;
+  el("meUnit").textContent=days===1?"day":"days";
+  var clk=el("meClock"); clk.hidden=false;
+  clk.textContent=pad2(hh)+":"+pad2(mm)+":"+pad2(ss);
+}
+function startClock(){
+  if(clockTimer){clearInterval(clockTimer);clockTimer=null;}
+  if(state.meClean==null)return;
+  tickClock(); clockTimer=setInterval(tickClock,1000);
+}
+
+/* ---------------- render: studies ---------------- */
+function renderStudies(){
+  var list=el("studyList");list.innerHTML="";
+  if(!state.studies.length){list.innerHTML=emptyState("No studies yet","Start one you can work through together.");return;}
+  state.studies.slice().sort(function(a,b){return b.date-a.date;}).forEach(function(s){
+    var b=document.createElement("button");b.className="item";
+    b.innerHTML='<div class="passage">'+esc(s.title)+'</div>'+
+      '<div class="meta"><span class="badge gold">'+esc(s.passage)+'</span>'+
+      (s.example?'<span class="badge private">example</span>':'')+
+      '<span class="xsmall faint">'+fmtTime(s.date)+'</span></div>'+
+      '<div class="excerpt">'+esc(s.notes||s.scripture)+'</div>';
+    b.onclick=function(){openStudy(s.id);};
+    list.appendChild(b);
+  });
+}
+function openStudy(id){
+  var s=state.studies.find(function(x){return x.id===id;});if(!s)return;
+  lastList="studies";
+  el("detailContent").innerHTML=
+    '<p class="eyebrow">'+esc(s.passage)+'</p>'+
+    '<h1 style="font-size:25px;margin:4px 0 16px">'+esc(s.title)+'</h1>'+
+    (s.scripture?'<div class="detail-passage">“'+esc(s.scripture)+'”<div class="eyebrow" style="margin-top:10px;font-style:normal">'+esc(s.ref||"")+'</div></div>':'')+
+    '<h2 style="font-size:16px;margin:20px 0 8px">Our thoughts</h2>'+
+    '<p class="note-body">'+esc(s.notes||"")+'</p>'+
+    '<div class="row" style="margin-top:22px;gap:10px">'+
+      '<button class="btn btn-ghost btn-sm" id="dEdit">Edit</button>'+
+      '<button class="btn btn-ghost btn-sm" id="dDel" style="color:var(--help)">Delete</button>'+
+    '</div>';
+  go("detail");
+  el("dEdit").onclick=function(){studySheet(s);};
+  el("dDel").onclick=function(){confirmDelete("study",s.id);};
+}
+
+/* ---------------- render: notes ---------------- */
+function renderNotes(){
+  var list=el("noteList");list.innerHTML="";
+  if(!state.notes.length){list.innerHTML=emptyState("No notes yet","Write the honest stuff. Share what you want prayer for.");return;}
+  state.notes.slice().sort(function(a,b){return b.date-a.date;}).forEach(function(n){
+    var b=document.createElement("button");b.className="item";
+    var badge = n.shared
+      ? '<span class="badge shared"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 8a3 3 0 10-2.8-4M6 12a3 3 0 100 .1M18 16a3 3 0 10-2.8 4M8.6 13.5l6.8 4M15.2 6.5l-6.8 4"/></svg>Shared</span>'
+      : '<span class="badge private"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>Private</span>';
+    b.innerHTML='<div class="passage" style="font-size:15px">'+esc(n.title||"Untitled")+'</div>'+
+      '<div class="meta">'+badge+'<span class="xsmall faint">'+fmtTime(n.date)+'</span></div>'+
+      '<div class="excerpt">'+esc(n.body)+'</div>';
+    b.onclick=function(){openNote(n.id);};
+    list.appendChild(b);
+  });
+}
+function openNote(id){
+  var n=state.notes.find(function(x){return x.id===id;});if(!n)return;
+  lastList="notes";
+  var badge=n.shared?'<span class="badge shared">Shared with '+esc(state.themName)+'</span>':'<span class="badge private">Private — just you</span>';
+  el("detailContent").innerHTML=
+    '<div class="meta" style="display:flex;gap:8px;align-items:center;margin-bottom:6px">'+badge+'<span class="xsmall faint">'+fmtTime(n.date)+'</span></div>'+
+    '<h1 style="font-size:25px;margin:2px 0 16px">'+esc(n.title||"Untitled")+'</h1>'+
+    '<p class="note-body">'+esc(n.body)+'</p>'+
+    '<div class="row" style="margin-top:22px;gap:10px">'+
+      '<button class="btn btn-ghost btn-sm" id="dEdit">Edit</button>'+
+      '<button class="btn btn-ghost btn-sm" id="dShare">'+(n.shared?'Make private':'Share with mate')+'</button>'+
+      '<button class="btn btn-ghost btn-sm" id="dDel" style="color:var(--help)">Delete</button>'+
+    '</div>';
+  go("detail");
+  el("dEdit").onclick=function(){noteSheet(n);};
+  el("dShare").onclick=function(){n.shared=!n.shared;save();openNote(id);renderNotes();};
+  el("dDel").onclick=function(){confirmDelete("note",n.id);};
+}
+
+/* ---------------- render: temptations (private) ---------------- */
+function renderTemptations(){
+  var lock='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="width:15px;height:15px;flex:none"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>';
+  el("tempPrivacy").innerHTML=lock+'<span>Private to you — '+esc(state.themName)+' can\u2019t see this.</span>';
+  var list=el("tempList");list.innerHTML="";
+  if(!state.temptations.length){list.innerHTML=emptyState("Nothing here yet","Name what pulls at you. Bringing it into the light is the first blow against it.");return;}
+  state.temptations.slice().sort(function(a,b){return b.date-a.date;}).forEach(function(t){
+    var b=document.createElement("button");b.className="item";
+    b.innerHTML='<div class="passage" style="font-size:15px">'+esc(t.what)+'</div>'+
+      '<div class="meta"><span class="badge private">'+lock+'Private</span>'+
+      (t.example?'<span class="badge private">example</span>':'')+'</div>'+
+      '<div class="excerpt">'+esc(t.plan||t.prayer||"")+'</div>';
+    b.onclick=function(){openTemptation(t.id);};
+    list.appendChild(b);
+  });
+}
+function openTemptation(id){
+  var t=state.temptations.find(function(x){return x.id===id;});if(!t)return;
+  lastList="temptations";
+  el("detailContent").innerHTML=
+    '<p class="eyebrow">Private to you</p>'+
+    '<h1 style="font-size:23px;margin:4px 0 18px">'+esc(t.what)+'</h1>'+
+    (t.prayer?'<p class="eyebrow">A prayer against it</p><div class="detail-passage" style="margin-top:6px">'+esc(t.prayer)+'</div>':'')+
+    (t.plan?'<p class="eyebrow" style="margin-top:20px">How I\u2019ll guard against it</p><p class="note-body" style="margin-top:6px">'+esc(t.plan)+'</p>':'')+
+    '<div class="row" style="margin-top:22px;gap:10px">'+
+      '<button class="btn btn-ghost btn-sm" id="dEdit">Edit</button>'+
+      '<button class="btn btn-ghost btn-sm" id="dDel" style="color:var(--help)">Delete</button>'+
+    '</div>';
+  go("detail");
+  el("dEdit").onclick=function(){temptationSheet(t);};
+  el("dDel").onclick=function(){confirmDeleteTemp(t.id);};
+}
+function temptationSheet(t){
+  var ed=!!t; t=t||{};
+  openSheet(
+    '<h2>'+(ed?"Edit":"Name a temptation")+'</h2>'+
+    '<p class="small muted">Honest, and just for you. Naming it is the first step to beating it.</p>'+
+    '<div class="field"><label>What tempts you?</label><textarea id="f_what" placeholder="Be specific — when, where, what pulls at you">'+esc(t.what||"")+'</textarea></div>'+
+    '<div class="field"><label>A prayer against it</label><textarea id="f_prayer" placeholder="Hand it to God in your own words">'+esc(t.prayer||"")+'</textarea></div>'+
+    '<div class="field"><label>How you\u2019ll remove or guard against it</label><textarea id="f_plan" placeholder="A practical step that starves it — a boundary, a habit, who to call">'+esc(t.plan||"")+'</textarea></div>'+
+    '<div class="row" style="margin-top:18px;gap:10px"><button class="btn btn-primary btn-full" id="f_save">'+(ed?"Save":"Add")+'</button><button class="btn btn-ghost" id="f_cancel">Cancel</button></div>'
+  );
+  el("f_cancel").onclick=closeSheet;
+  el("f_save").onclick=function(){
+    var what=el("f_what").value.trim();if(!what){el("f_what").focus();return;}
+    if(ed){Object.assign(t,{what:what,prayer:el("f_prayer").value.trim(),plan:el("f_plan").value.trim(),example:false});}
+    else{state.temptations.push({id:uid(),what:what,prayer:el("f_prayer").value.trim(),plan:el("f_plan").value.trim(),date:Date.now()});}
+    save();closeSheet();renderTemptations();
+    if(ed)openTemptation(t.id);else go("temptations");
+  };
+}
+function confirmDeleteTemp(id){
+  openSheet('<h2>Delete this?</h2><p class="small muted">This cannot be undone.</p>'+
+    '<div class="row" style="margin-top:18px;gap:10px"><button class="btn btn-full" id="f_del" style="background:var(--help);color:#fff">Delete</button><button class="btn btn-ghost" id="f_cancel">Keep it</button></div>');
+  el("f_cancel").onclick=closeSheet;
+  el("f_del").onclick=function(){state.temptations=state.temptations.filter(function(x){return x.id!==id;});save();closeSheet();renderTemptations();go("temptations");};
+}
+
+/* ---------------- render: reflections / resets (private) ---------------- */
+function renderResets(){
+  var lock='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="width:15px;height:15px;flex:none"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>';
+  el("resetsPrivacy").innerHTML=lock+'<span>Private to you — '+esc(state.themName)+' can\u2019t see this.</span>';
+  var list=el("resetsList");list.innerHTML="";
+  if(!state.resets.length){list.innerHTML=emptyState("Nothing here yet","When you start again, what you write is saved here — your pattern, and how you're growing.");return;}
+  state.resets.slice().sort(function(a,b){return b.date-a.date;}).forEach(function(t){
+    var b=document.createElement("button");b.className="item";
+    b.innerHTML='<div class="passage" style="font-size:15px">'+esc(t.what||"A fresh start")+'</div>'+
+      '<div class="meta"><span class="xsmall faint">'+fmtTime(t.date)+'</span></div>'+
+      (t.improve?'<div class="excerpt">'+esc(t.improve)+'</div>':'');
+    b.onclick=function(){openReset(t.id);};
+    list.appendChild(b);
+  });
+}
+function openReset(id){
+  var t=state.resets.find(function(x){return x.id===id;});if(!t)return;
+  lastList="resets";
+  el("detailContent").innerHTML=
+    '<p class="eyebrow">'+fmtTime(t.date)+' · private to you</p>'+
+    (t.what?'<h1 style="font-size:22px;margin:4px 0 18px">'+esc(t.what)+'</h1>':'<h1 style="font-size:22px;margin:4px 0 18px">A fresh start</h1>')+
+    (t.improve?'<p class="eyebrow">How I\u2019ll guard against it</p><p class="note-body" style="margin-top:6px">'+esc(t.improve)+'</p>':'')+
+    (t.prayer?'<p class="eyebrow" style="margin-top:20px">My prayer</p><div class="detail-passage" style="margin-top:6px">'+esc(t.prayer)+'</div>':'')+
+    '<div class="row" style="margin-top:22px;gap:10px"><button class="btn btn-ghost btn-sm" id="dDel" style="color:var(--help)">Delete</button></div>';
+  go("detail");
+  el("dDel").onclick=function(){
+    state.resets=state.resets.filter(function(x){return x.id!==id;});save();go("resets");renderResets();
+  };
+}
+
+/* ---------------- render: messages ---------------- */
+function renderMessages(){
+  var t=el("thread");t.innerHTML="";
+  state.messages.forEach(function(m){
+    var d=document.createElement("div");
+    if(m.from==="pray"){d.className="msg pray";d.innerHTML=esc(m.text);}
+    else{d.className="msg "+(m.from==="me"?"me":"them");
+      d.innerHTML=esc(m.text)+'<div class="t">'+fmtTime(m.time)+'</div>';}
+    t.appendChild(d);
+  });
+  t.scrollIntoView(false);
+  var last=t.lastElementChild; if(last)last.scrollIntoView({block:"nearest"});
+}
+function sendMsg(text,from){
+  text=(text||"").trim();if(!text&&from==="me")return;
+  state.messages.push({id:uid(),from:from||"me",text:text,time:Date.now()});
+  save();renderMessages();
+}
+
+/* ---------------- empty state ---------------- */
+function emptyState(title,sub){
+  return '<div class="empty card pad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3v18M3 12h18"/></svg><div style="font-weight:600;color:var(--fg)">'+title+'</div><div class="small">'+sub+'</div></div>';
+}
+
+/* ---------------- sheets (add/edit) ---------------- */
+function openSheet(html){el("sheet").innerHTML='<div class="grab"></div>'+html;el("scrim").hidden=false;}
+function closeSheet(){el("scrim").hidden=true;}
+el("scrim").addEventListener("click",function(e){if(e.target===el("scrim"))closeSheet();});
+
+function studySheet(s){
+  var ed=!!s; s=s||{};
+  openSheet(
+    '<h2>'+(ed?"Edit study":"New study")+'</h2>'+
+    '<p class="small muted">Paste a passage and what it is stirring in you — straight from your Bible app is fine.</p>'+
+    '<div class="field"><label>Title</label><input id="f_title" value="'+esc(s.title||"")+'" placeholder="e.g. A clean heart"></div>'+
+    '<div class="field"><label>Passage</label><input id="f_passage" value="'+esc(s.passage||"")+'" placeholder="e.g. Psalm 51"></div>'+
+    '<div class="field"><label>Scripture text (optional)</label><textarea id="f_scripture" placeholder="Paste the verse here">'+esc(s.scripture||"")+'</textarea></div>'+
+    '<div class="field"><label>Reference</label><input id="f_ref" value="'+esc(s.ref||"")+'" placeholder="e.g. Psalm 51:10 (WEB)"></div>'+
+    '<div class="field"><label>Your thoughts</label><textarea id="f_notes" placeholder="What is God saying to you here?">'+esc(s.notes||"")+'</textarea></div>'+
+    '<div class="row" style="margin-top:18px;gap:10px"><button class="btn btn-primary btn-full" id="f_save">'+(ed?"Save":"Add study")+'</button><button class="btn btn-ghost" id="f_cancel">Cancel</button></div>'
+  );
+  el("f_cancel").onclick=closeSheet;
+  el("f_save").onclick=function(){
+    var title=el("f_title").value.trim();if(!title){el("f_title").focus();return;}
+    if(ed){Object.assign(s,{title:title,passage:el("f_passage").value.trim(),
+      scripture:el("f_scripture").value.trim(),ref:el("f_ref").value.trim(),
+      notes:el("f_notes").value.trim(),example:false});}
+    else{state.studies.push({id:uid(),title:title,passage:el("f_passage").value.trim(),
+      scripture:el("f_scripture").value.trim(),ref:el("f_ref").value.trim(),
+      notes:el("f_notes").value.trim(),date:Date.now()});}
+    save();closeSheet();renderStudies();
+    if(ed)openStudy(s.id);else go("studies");
+  };
+}
+
+function noteSheet(n){
+  var ed=!!n; n=n||{shared:false};
+  var sh=n.shared;
+  openSheet(
+    '<h2>'+(ed?"Edit note":"New note")+'</h2>'+
+    '<div class="field"><label>Title</label><input id="f_title" value="'+esc(n.title||"")+'" placeholder="Give it a name"></div>'+
+    '<div class="field"><label>What is on your heart</label><textarea id="f_body" style="min-height:140px" placeholder="Be honest. This is a safe place.">'+esc(n.body||"")+'</textarea></div>'+
+    '<div class="toggle-row">'+
+      '<button class="toggle-opt" id="opt_private" aria-pressed="'+(!sh)+'"><div class="th"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>Private</div><div class="td">Only you can see this</div></button>'+
+      '<button class="toggle-opt" id="opt_shared" aria-pressed="'+sh+'"><div class="th"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 8a3 3 0 10-2.8-4M6 12a3 3 0 100 .1M18 16a3 3 0 10-2.8 4M8.6 13.5l6.8 4M15.2 6.5l-6.8 4"/></svg>Shared</div><div class="td">Your mate can see & pray</div></button>'+
+    '</div>'+
+    '<div class="row" style="margin-top:18px;gap:10px"><button class="btn btn-primary btn-full" id="f_save">'+(ed?"Save":"Add note")+'</button><button class="btn btn-ghost" id="f_cancel">Cancel</button></div>'
+  );
+  var chosen=sh;
+  function paint(){el("opt_private").setAttribute("aria-pressed",(!chosen).toString());
+    el("opt_shared").setAttribute("aria-pressed",chosen.toString());}
+  el("opt_private").onclick=function(){chosen=false;paint();};
+  el("opt_shared").onclick=function(){chosen=true;paint();};
+  el("f_cancel").onclick=closeSheet;
+  el("f_save").onclick=function(){
+    var title=el("f_title").value.trim(),body=el("f_body").value.trim();
+    if(!title&&!body){el("f_title").focus();return;}
+    if(ed){Object.assign(n,{title:title,body:body,shared:chosen,example:false});}
+    else{state.notes.push({id:uid(),title:title,body:body,shared:chosen,date:Date.now()});}
+    save();closeSheet();renderNotes();
+    if(ed)openNote(n.id);else go("notes");
+  };
+}
+
+function confirmDelete(kind,id){
+  openSheet('<h2>Delete this '+kind+'?</h2><p class="small muted">This cannot be undone.</p>'+
+    '<div class="row" style="margin-top:18px;gap:10px"><button class="btn btn-full" id="f_del" style="background:var(--help);color:#fff">Delete</button><button class="btn btn-ghost" id="f_cancel">Keep it</button></div>');
+  el("f_cancel").onclick=closeSheet;
+  el("f_del").onclick=function(){
+    if(kind==="study")state.studies=state.studies.filter(function(x){return x.id!==id;});
+    else state.notes=state.notes.filter(function(x){return x.id!==id;});
+    save();closeSheet();
+    if(kind==="study"){renderStudies();go("studies");}else{renderNotes();go("notes");}
+  };
+}
+
+/* ---------------- reset / rename streaks ---------------- */
+function setDateSheet(which){
+  var cur=which==='me'?state.meClean:state.themClean;
+  var d=cur?new Date(cur):new Date();
+  var val=d.toISOString().slice(0,10), today=new Date().toISOString().slice(0,10);
+  openSheet('<h2>Set start date</h2><p class="small muted">When did this clean stretch begin? Pick the day your counter should count from. You can change it any time.</p>'+
+    '<div class="field"><label>Start date</label><input type="date" id="f_date" value="'+val+'" max="'+today+'"></div>'+
+    '<div class="row" style="margin-top:18px;gap:10px"><button class="btn btn-primary btn-full" id="f_save">Save</button><button class="btn btn-ghost" id="f_cancel">Cancel</button></div>');
+  el("f_cancel").onclick=closeSheet;
+  el("f_save").onclick=function(){
+    var v=el("f_date").value; if(!v)return;
+    var ts=new Date(v+"T00:00:00").getTime();
+    if(which==='me')state.meClean=ts; else state.themClean=ts;
+    save();closeSheet();renderHome();
+  };
+}
+function resetSheet(){
+  openSheet('<h2>Starting again</h2>'
+    +'<p class="small muted">No shame here — getting back up is the whole point. “The godly may trip seven times, but they get up again.” (Proverbs 24:16, NLT) This note is just for you — it helps you spot the pattern and pray into it.</p>'
+    +'<div class="field"><label>What led to it?</label><textarea id="f_what" placeholder="The moment, the trigger, how you were feeling"></textarea></div>'
+    +'<div class="field"><label>How can I guard against it next time?</label><textarea id="f_improve" placeholder="One practical step"></textarea></div>'
+    +'<div class="field"><label>A prayer to pray</label><textarea id="f_prayer" placeholder="Hand it to God in your own words"></textarea></div>'
+    +'<div class="row" style="margin-top:18px;gap:10px"><button class="btn btn-primary btn-full" id="f_save">Save & start again</button></div>'
+    +'<button class="btn btn-ghost btn-full" id="f_skip" style="margin-top:10px">Just reset, no note</button>'
+    +'<button class="btn btn-ghost btn-full" id="f_date2" style="margin-top:10px">Set a specific date instead</button>');
+  el("f_date2").onclick=function(){closeSheet();setDateSheet('me');};
+  el("f_skip").onclick=function(){state.meClean=Date.now();save();closeSheet();renderHome();};
+  el("f_save").onclick=function(){
+    var w=el("f_what").value.trim(),im=el("f_improve").value.trim(),pr=el("f_prayer").value.trim();
+    if(w||im||pr){state.resets.push({id:uid(),what:w,improve:im,prayer:pr,date:Date.now()});}
+    state.meClean=Date.now();save();closeSheet();renderHome();renderResets();
+  };
+}
+el("meReset").onclick=function(){
+  if(state.meClean==null)setDateSheet('me'); else resetSheet();
+};
+el("prayChip").onclick=function(){
+  sendMsg("🙏 I'm praying for you right now.","me");
+  go("messages");
+};
+
+/* ---------------- help / panic flow ---------------- */
+var helpVerseTimer=null, helpVerseIdx=0, audioCtx=null, padNodes=null, usingPad=false;
+function openHelp(){
+  el("help").hidden=false;
+  document.body.style.overflow="hidden";
+  helpVerseIdx=Math.floor(Math.random()*HELP_VERSES.length);
+  showHelpVerse();
+  helpVerseTimer=setInterval(nextHelpVerse,9000);
+  startStars();
+  startBreath();
+  trackIndex=Math.floor(Math.random()*TRACKS.length);
+  startMusic();
+}
+function closeHelp(){
+  el("help").hidden=true;
+  document.body.style.overflow="";
+  clearInterval(helpVerseTimer);
+  stopMusic();
+  stopStars();
+  stopBreath();
+}
+var breathTimer=null;
+function startBreath(){
+  stopBreath();
+  el("breathWord").textContent="Breathe in";
+  var inhale=true;
+  breathTimer=setInterval(function(){
+    inhale=!inhale;
+    var w=el("breathWord"); if(w)w.textContent=inhale?"Breathe in":"Breathe out";
+  },4000);
+}
+function stopBreath(){ if(breathTimer){clearInterval(breathTimer);breathTimer=null;} }
+function showHelpVerse(){
+  var v=HELP_VERSES[helpVerseIdx%HELP_VERSES.length];
+  var n=el("helpScripture");
+  n.style.opacity="0";
+  setTimeout(function(){n.innerHTML="“"+esc(v.t)+"”<span class='ref'>"+esc(v.r)+"</span>";n.style.opacity="1";},260);
+}
+function nextHelpVerse(){helpVerseIdx++;showHelpVerse();}
+el("helpClose").onclick=closeHelp;
+el("homeHelp").onclick=openHelp;
+el("throughBtn").onclick=function(){
+  sendMsg("🙏 Reached for help and came through it. Thank you for being in my corner.","me");
+  closeHelp(); go("home");
+};
+el("tellBtn").onclick=function(){
+  state.messages.push({id:uid(),from:"pray",text:"🙏 "+state.themName+", pray for me now — I'm in a hard moment.",time:Date.now()});
+  save();
+  var b=el("tellBtn");b.innerHTML='✓ They know — help is coming';b.disabled=true;
+  setTimeout(function(){b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 11.5a8 8 0 01-11.5 7.2L4 20l1.3-5A8 8 0 1121 11.5z"/></svg>Tell my mate';b.disabled=false;},4000);
+};
+
+/* music: auto-play a random worship track, streamed straight from the server (reliable on iPhone). Synth pad is the fallback. */
+var trackIndex=0, musicPlaying=false;
+function playIndex(){
+  var a=el("worshipAudio");
+  stopPad();
+  a.src=TRACKS[trackIndex].file;
+  a.loop=true;
+  var t=el("trackTitle"); if(t)t.textContent=TRACKS[trackIndex].title;
+  try{a.load();}catch(e){}
+  var pr=a.play();
+  if(pr&&pr.catch)pr.catch(function(){playPad();});
+}
+function startMusic(){musicPlaying=true;playIndex();}
+function stopMusic(){
+  var a=el("worshipAudio");
+  try{a.pause();}catch(e){}
+  stopPad();musicPlaying=false;
+}
+/* soft ambient pad fallback (so Worship always does something, even before a track is added) */
+function playPad(){
+  try{
+    audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==="suspended")audioCtx.resume();
+    var master=audioCtx.createGain();master.gain.value=0;master.connect(audioCtx.destination);
+    var freqs=[146.83,220.00,293.66,369.99]; // D major pad
+    var oscs=freqs.map(function(f,i){
+      var o=audioCtx.createOscillator();o.type=i%2?"sine":"triangle";o.frequency.value=f;
+      var g=audioCtx.createGain();g.gain.value=.16-i*0.02;
+      var lfo=audioCtx.createOscillator();lfo.frequency.value=0.07+i*0.013;
+      var lg=audioCtx.createGain();lg.gain.value=.04;lfo.connect(lg);lg.connect(g.gain);
+      o.connect(g);g.connect(master);o.start();lfo.start();return[o,lfo];
+    });
+    master.gain.linearRampToValueAtTime(.5,audioCtx.currentTime+2.5);
+    padNodes={master:master,oscs:oscs};usingPad=true;
+  }catch(e){}
+}
+function stopPad(){
+  if(!padNodes)return;
+  try{padNodes.master.gain.linearRampToValueAtTime(0,audioCtx.currentTime+.6);
+    var ref=padNodes;setTimeout(function(){ref.oscs.forEach(function(p){p.forEach(function(o){try{o.stop();}catch(e){}});});},700);
+  }catch(e){}
+  padNodes=null;usingPad=false;
+}
+
+/* starfield for help screen */
+var starRAF=null;
+function startStars(){
+  var c=el("stars"),ctx=c.getContext("2d");
+  function size(){c.width=c.clientWidth*2;c.height=c.clientHeight*2;}
+  size();
+  var stars=[];for(var i=0;i<70;i++)stars.push({x:Math.random(),y:Math.random()*0.7,r:Math.random()*1.6+.3,p:Math.random()*6.28});
+  var reduce=window.matchMedia("(prefers-reduced-motion:reduce)").matches;
+  function draw(t){
+    ctx.clearRect(0,0,c.width,c.height);
+    stars.forEach(function(s){
+      var tw=reduce?.7:(0.55+0.45*Math.sin(t/900+s.p));
+      ctx.globalAlpha=tw*(1-s.y*0.6);
+      ctx.fillStyle="#FBE6C0";
+      ctx.beginPath();ctx.arc(s.x*c.width,s.y*c.height,s.r*2,0,6.28);ctx.fill();
+    });
+    ctx.globalAlpha=1;
+    if(!reduce)starRAF=requestAnimationFrame(draw);
+  }
+  if(reduce)draw(0);else starRAF=requestAnimationFrame(draw);
+}
+function stopStars(){if(starRAF)cancelAnimationFrame(starRAF);starRAF=null;}
+
+/* ---------------- theme toggle ---------------- */
+el("themeBtn").onclick=function(){
+  var cur=document.documentElement.getAttribute("data-theme");
+  var dark=cur?cur==="dark":window.matchMedia("(prefers-color-scheme:dark)").matches;
+  document.documentElement.setAttribute("data-theme",dark?"light":"dark");
+};
+
+/* ---------------- wire up buttons ---------------- */
+el("addStudy").onclick=function(){studySheet(null);};
+el("addNote").onclick=function(){noteSheet(null);};
+function suggestionSheet(){
+  var items=state.suggestions.slice().sort(function(a,b){return b.date-a.date;});
+  var listHtml=items.length? items.map(function(s){
+    return '<div class="sugg-item">'+esc(s.text)+'<div class="xsmall faint" style="margin-top:4px">'+fmtTime(s.date)+'</div></div>';
+  }).join('') : '<p class="small muted" style="margin-top:16px">No ideas yet — add the first one.</p>';
+  openSheet('<h2>Suggest an idea</h2><p class="small muted">Something that would make Alongside better? Jot it down — you\u2019ll both see the list, and TJ can bring them over to get built.</p>'+
+    '<div class="field"><textarea id="f_sugg" style="min-height:80px" placeholder="Your idea…"></textarea></div>'+
+    '<div class="row" style="margin-top:14px;gap:10px"><button class="btn btn-primary btn-full" id="f_save">Add idea</button><button class="btn btn-ghost" id="f_cancel">Close</button></div>'+
+    '<div class="sugg-list">'+listHtml+'</div>');
+  el("f_cancel").onclick=closeSheet;
+  el("f_save").onclick=function(){
+    var v=el("f_sugg").value.trim();if(!v)return;
+    state.suggestions.push({id:uid(),text:v,date:Date.now()});save();suggestionSheet();
+  };
+  setTimeout(function(){try{el("f_sugg").focus();}catch(e){}},60);
+}
+el("suggestBtn").onclick=suggestionSheet;
+el("addTemp").onclick=function(){temptationSheet(null);};
+el("tempCard").onclick=function(){go("temptations");};
+el("tempBack").onclick=function(){go("home");};
+el("msgSend").onclick=function(){var v=el("msgInput").value;el("msgInput").value="";el("msgInput").style.height="auto";sendMsg(v,"me");};
+el("msgInput").addEventListener("input",function(){this.style.height="auto";this.style.height=Math.min(120,this.scrollHeight)+"px";});
+el("msgInput").addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();el("msgSend").click();}});
+var lastList="home";
+el("detailBack").onclick=function(){go(lastList);};
+document.querySelectorAll("[data-go]").forEach(function(b){b.onclick=function(){go(b.dataset.go);};});
+
+/* ---------------- render all ---------------- */
+function renderAll(){renderHome();renderStudies();renderNotes();renderMessages();renderTemptations();renderResets();}
+
+el("secretSpot").onclick=onSecret;
+el("recoverySubmit").onclick=onRecoverySubmit;
+el("recoveryInput").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();onRecoverySubmit();}});
+el("pickBack").onclick=showPicker;
+el("resetsLink").onclick=function(){renderResets();go("resets");};
+el("resetsBack").onclick=function(){go("home");};
+document.querySelectorAll(".pick-btn").forEach(function(b){b.onclick=function(){selectProfile(b.dataset.name);};});
+el("lockBtn").onclick=lockApp;
+initLock();
+</script>
+<script>
+/* No caching: always load fresh, and clear any old stuck version from earlier builds. */
+try{
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister();});}).catch(function(){});
+  }
+  if(window.caches&&caches.keys){caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k);});}).catch(function(){});}
+}catch(e){}
+</script>
+</body>
+</html>
