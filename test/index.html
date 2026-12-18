@@ -146,8 +146,11 @@ $("sendBtn").onclick = async () => {
 (async () => {
   log("Starting. Checking for existing session…");
   const { data:{ session } } = await sb.auth.getSession();
-  if(session){ if(await afterAuth()) showChat(); }
-  else log("No session yet — create or join a space.");
+  if(session){
+    const ok = await afterAuth();
+    if(ok && myPairId){ showChat(); }
+    else { log("Incomplete session — signing out so you can start fresh."); await sb.auth.signOut(); }
+  } else log("No session yet — create or join a space.");
 })();
 </script>
 </body>
