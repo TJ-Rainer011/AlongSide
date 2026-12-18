@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alongside — connection test</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<style>
+  body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#0d1512;color:#e7ede8;
+    padding:18px;max-width:480px;margin-inline:auto;line-height:1.5}
+  h1{font-size:19px;margin:0 0 4px}
+  .muted{color:#9faea4;font-size:13px}
+  .card{background:#15201b;border:1px solid #26332b;border-radius:14px;padding:14px;margin-top:14px}
+  input{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:10px;border:1px solid #334039;
+    background:#1b271f;color:#e7ede8;font-size:16px;margin-top:6px}
+  button{width:100%;padding:12px;border-radius:10px;border:0;background:#3c7a5e;color:#fff;
+    font-weight:600;font-size:15px;margin-top:10px}
+  button.ghost{background:#1b271f;border:1px solid #334039}
+  .row{display:flex;gap:8px}
+  .code{font-size:26px;font-weight:700;letter-spacing:3px;color:#dba559;text-align:center;margin:8px 0}
+  .msg{background:#1b271f;border-radius:10px;padding:8px 11px;margin-top:7px;font-size:14px}
+  .msg b{color:#5da382}
+  #log{font-family:ui-monospace,monospace;font-size:11px;color:#75837a;white-space:pre-wrap;
+    background:#0b110e;border-radius:10px;padding:10px;margin-top:14px;max-height:160px;overflow:auto}
+  label{font-size:12px;color:#9faea4;font-weight:600}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<h1>Alongside — connection test</h1>
+<p class="muted">A quick check that two phones can talk through the shared space. Not the real app.</p>
+
+<div class="card" id="setup">
+  <label>Your name</label>
+  <input id="name" placeholder="e.g. TJ" autocomplete="off">
+  <button id="createBtn">Create our space</button>
+  <div style="text-align:center;margin:10px 0;color:#75837a;font-size:12px">— or —</div>
+  <label>Join with a code</label>
+  <input id="joinCode" placeholder="6-letter code" autocomplete="off" autocapitalize="characters">
+  <button class="ghost" id="joinBtn">Join space</button>
+</div>
+
+<div class="card" id="codeBox" hidden>
+  <div class="muted">Share this code with the other person so they can join:</div>
+  <div class="code" id="codeText">------</div>
+</div>
+
+<div class="card" id="chat" hidden>
+  <div class="muted">You're connected as <b id="whoami">—</b>. Messages here sync live between both phones.</div>
+  <div id="messages"></div>
+  <input id="msgInput" placeholder="Type a message…" autocomplete="off">
+  <button id="sendBtn">Send</button>
+</div>
+
+<div id="log"></div>
+
+<script>
+const SB_URL = "https://vybakmhtzbvaiplfpwxz.supabase.co";
+const SB_KEY = "sb_publishable_c4O6x2771e1q_yku4TEuFQ_uHMOhFCv";
+const sb = supabase.createClient(SB_URL, SB_KEY);
+const $ = id => document.getElementById(id);
+function log(m){ const el=$("log"); el.textContent += m+"\n"; el.scrollTop=el.scrollHeight; console.log("[alongside]", m); }
+
+function credEmail(code, role){ return role + "." + code.toLowerCase() + "@alongside.app"; }
+function credPwd(code, role){ return "Alongside_" + code.toUpperCase() + "_" + role + "_2026"; }
+function newCode(){ return Math.random().toString(36).replace(/[^a-z0-9]/g,"").slice(0,6).toUpperCase().padEnd(6,"X"); }
+
+let myPairId = null, myUid = null, myName = "";
+
+async function afterAuth(){
+  const { data:{ user } } = await sb.auth.getUser();
+  if(!user){ log("No user session."); return false; }
+  myUid = user.id;
+  const { data: prof, error } = await sb.from("profiles").select("pair_id,name").eq("id", user.id).single();
+  if(error){ log("profile read error: "+error.message); return false; }
+  myPairId = prof.pair_id; myName = prof.name || "You";
+  log("Signed in. pair_id="+myPairId);
+  return true;
+}
+
+async function showChat(){
+  $("setup").hidden = true;
+  $("chat").hidden = false;
+  $("whoami").textContent = myName;
+  await loadMessages();
+  subscribe();
+}
+
+async function loadMessages(){
+  const { data, error } = await sb.from("messages").select("*").eq("pair_id", myPairId).order("created_at",{ascending:true});
+  if(error){ log("load messages error: "+error.message); return; }
+  const box = $("messages"); box.innerHTML = "";
+  (data||[]).forEach(m=>{
+    const d = document.createElement("div"); d.className="msg";
+    const mine = m.sender === myUid;
+    d.innerHTML = "<b>"+(mine?"You":"Them")+":</b> " + (m.body||"").replace(/</g,"&lt;");
+    box.appendChild(d);
+  });
+}
+
+function subscribe(){
+  sb.channel("test-msgs")
+    .on("postgres_changes", { event:"INSERT", schema:"public", table:"messages", filter:"pair_id=eq."+myPairId },
+      payload => { log("realtime: new message"); loadMessages(); })
+    .subscribe(status => log("realtime status: "+status));
+}
+
+$("createBtn").onclick = async () => {
+  const name = $("name").value.trim() || "You";
+  const code = newCode();
+  log("Creating space "+code+" …");
+  try{
+    const { error } = await sb.auth.signUp({ email:credEmail(code,"a"), password:credPwd(code,"a"), options:{ data:{ name } } });
+    if(error){ log("signUp error: "+error.message); return; }
+    const { error: e2 } = await sb.rpc("enter_space", { space_code: code, my_role: "a" });
+    if(e2){ log("enter_space error: "+e2.message); return; }
+    $("codeBox").hidden = false; $("codeText").textContent = code;
+    if(await afterAuth()) showChat();
+  }catch(e){ log("create failed: "+(e.message||e)); }
+};
+
+$("joinBtn").onclick = async () => {
+  const name = $("name").value.trim() || "You";
+  const code = $("joinCode").value.trim().toUpperCase();
+  if(code.length<4){ log("Enter the code first."); return; }
+  log("Joining space "+code+" …");
+  try{
+    const { error } = await sb.auth.signUp({ email:credEmail(code,"b"), password:credPwd(code,"b"), options:{ data:{ name } } });
+    if(error){ log("signUp error: "+error.message); return; }
+    const { error: e2 } = await sb.rpc("enter_space", { space_code: code, my_role: "b" });
+    if(e2){ log("enter_space error: "+e2.message); return; }
+    if(await afterAuth()) showChat();
+  }catch(e){ log("join failed: "+(e.message||e)); }
+};
+
+$("sendBtn").onclick = async () => {
+  const text = $("msgInput").value.trim();
+  if(!text) return;
+  $("msgInput").value = "";
+  const { error } = await sb.from("messages").insert({ pair_id: myPairId, sender: myUid, kind:"text", body: text });
+  if(error){ log("send error: "+error.message); return; }
+  loadMessages();
+};
+
+// resume existing session
+(async () => {
+  log("Starting. Checking for existing session…");
+  const { data:{ session } } = await sb.auth.getSession();
+  if(session){ if(await afterAuth()) showChat(); }
+  else log("No session yet — create or join a space.");
+})();
+</script>
+</body>
+</html>
