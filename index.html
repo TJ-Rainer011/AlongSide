@@ -275,6 +275,21 @@ img{max-width:100%}
   .pickback{margin-top:20px;background:none;border:0;color:var(--muted);font-size:13px;
     font-weight:600;padding:8px}
   .pickback:hover{color:var(--fg)}
+  .setup{display:flex;flex-direction:column;gap:12px;width:100%;max-width:320px;margin-top:16px;text-align:left}
+  .setup .su-opt{display:flex;flex-direction:column;gap:3px;width:100%;padding:16px 18px;border-radius:16px;
+    border:1px solid var(--line);background:var(--surface);color:var(--fg);transition:.16s;box-shadow:var(--shadow);text-align:left}
+  .setup .su-opt:hover{border-color:var(--accent);transform:translateY(-1px)}
+  .setup .su-opt b{font-family:var(--ff-display);font-size:17px}
+  .setup .su-opt span{font-size:13px;color:var(--muted)}
+  .setup label{font-size:13px;font-weight:600;color:var(--muted);display:block;margin-bottom:6px}
+  .setup input{width:100%;border:1px solid var(--line-2);border-radius:14px;padding:14px 16px;
+    font-size:17px;background:var(--surface);color:var(--fg);box-sizing:border-box}
+  .setup input:focus{border-color:var(--accent);outline:none}
+  .setup .code-chip{font-family:var(--ff-display);font-size:34px;letter-spacing:6px;font-weight:700;
+    color:var(--accent);background:var(--surface);border:1px dashed var(--accent);border-radius:16px;
+    padding:18px;text-align:center}
+  .setup .su-note{font-size:13px;color:var(--muted);line-height:1.5}
+  .setup .su-back{background:none;border:0;color:var(--muted);font-size:13px;font-weight:600;padding:6px;align-self:center}
   #secretSpot{position:absolute;left:0;bottom:0;width:62px;height:62px;
     padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);
     background:transparent;border:0;opacity:0;cursor:default;z-index:5;
@@ -413,10 +428,7 @@ img{max-width:100%}
   </svg>
   <h2 id="lockTitle">Welcome back</h2>
   <p class="hint" id="lockHint">Tap your name to carry on.</p>
-  <div class="picker" id="picker" hidden>
-    <button class="pick-btn" data-name="James"><span class="pick-ava">J</span>James</button>
-    <button class="pick-btn" data-name="TJ"><span class="pick-ava">T</span>TJ</button>
-  </div>
+  <div class="setup" id="setup" hidden></div>
   <div class="dots" id="dots" aria-hidden="true"></div>
   <div class="keypad" id="keypad"></div>
   <div class="recoverybox" id="recoveryBox" hidden>
@@ -537,7 +549,7 @@ img{max-width:100%}
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
       </button>
     </div>
-    <p class="foot-note">This prototype stores everything on this one device. A shared, two-phone version would need a secure backend so messages and shared notes sync between you.</p>
+    <p class="foot-note">Messages, studies and shared notes sync live between your two phones. Your passcode, your counter, your private notes and your temptations stay private to you.</p>
   </section>
 
   <!-- DETAIL -->
@@ -614,14 +626,34 @@ img{max-width:100%}
 
 <audio id="worshipAudio" loop></audio>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script>
 "use strict";
 
 /* ---------------- storage (per-viewer, best effort) ---------------- */
-var KEY="alongside.v2";
-function loadStore(){try{var r=localStorage.getItem(KEY);return r?JSON.parse(r):null;}catch(e){return null;}}
-function saveStore(){try{localStorage.setItem(KEY,JSON.stringify(store));}catch(e){}}
-function save(){try{if(currentProfile){store.profiles[currentProfile]=state;saveStore();}}catch(e){}}
+/* ===================== CONNECTED BACKEND (Supabase) ===================== */
+var SB_URL="https://vybakmhtzbvaiplfpwxz.supabase.co";
+var SB_KEY="sb_publishable_c4O6x2771e1q_yku4TEuFQ_uHMOhFCv";
+var sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+var myUid=null, myPairId=null, myRole=null;
+
+/* ---- deterministic auth: links the two phones by a shared space code ---- */
+function credEmail(code,role){return role+"."+String(code).toLowerCase()+"@alongside.app";}
+function credPwd(code,role){return "Alongside_"+String(code).toUpperCase()+"_"+role+"_2026";}
+function newCode(){var a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",s="";for(var i=0;i<6;i++)s+=a[Math.floor(Math.random()*a.length)];return s;}
+
+/* ---- per-device private account (never leaves this phone) ---- */
+var AKEY="alongside.acct.v1";
+function loadAcct(){try{return JSON.parse(localStorage.getItem(AKEY))||null;}catch(e){return null;}}
+var acct=loadAcct(); /* {code, role, name, passcode, mateNumber, resets[]} */
+function saveAcct(){
+  try{
+    acct=acct||{};
+    if(state){acct.passcode=state.passcode;acct.mateNumber=state.mateNumber;acct.resets=state.resets;acct.name=state.meName;}
+    localStorage.setItem(AKEY,JSON.stringify(acct));
+  }catch(e){}
+}
+function save(){saveAcct();}
 
 var SEED={
   passcode:null,
@@ -660,24 +692,65 @@ var SEED={
   ]
 };
 
-var store=loadStore()||{profiles:{}};
-var currentProfile=null;
 var state=null;
-function newProfile(name){
-  var other=name==="James"?"TJ":"James";
-  var p=JSON.parse(JSON.stringify(SEED));
-  p.meName=name;p.themName=other;p.passcode=null;p.meClean=null;
-  return p;
+function blankState(){return {meName:(acct&&acct.name)||"You",themName:"Your mate",meClean:null,themClean:null,
+  passcode:(acct&&acct.passcode)||null,mateNumber:(acct&&acct.mateNumber)||"",
+  studies:[],notes:[],messages:[],suggestions:[],temptations:[],resets:(acct&&acct.resets)||[]};}
+
+/* ---- map Supabase rows -> the shapes the UI already expects ---- */
+function mapMsg(r){return {id:r.id,from:(r.kind==="pray"?"pray":(r.sender===myUid?"me":"them")),kind:r.kind,text:r.body||"",time:+new Date(r.created_at)};}
+function mapStudy(r){return {id:r.id,title:r.title,passage:r.passage,scripture:r.scripture,ref:r.ref,notes:r.notes,date:+new Date(r.created_at),author:r.author};}
+function mapNote(r){return {id:r.id,title:r.title,body:r.body,shared:!!r.shared,date:+new Date(r.created_at),mine:r.author===myUid};}
+function mapSug(r){return {id:r.id,text:r.body,date:+new Date(r.created_at),author:r.author};}
+function mapTemp(r){return {id:r.id,what:r.what,prayer:r.prayer,plan:r.plan,date:+new Date(r.created_at)};}
+
+/* ---- loaders (pull the live truth from the shared space) ---- */
+function loadProfiles(){return sb.from("profiles").select("id,name,pair_id").then(function(res){
+  (res.data||[]).forEach(function(p){
+    if(p.id===myUid){if(p.name)state.meName=p.name;}
+    else if(p.pair_id&&p.pair_id===myPairId){state.themName=p.name||"Your mate";}
+  });
+});}
+function loadMessages(){return sb.from("messages").select("*").order("created_at").then(function(res){state.messages=(res.data||[]).map(mapMsg);});}
+function loadStudies(){return sb.from("studies").select("*").order("created_at",{ascending:false}).then(function(res){state.studies=(res.data||[]).map(mapStudy);});}
+function loadNotes(){return sb.from("notes").select("*").order("created_at",{ascending:false}).then(function(res){state.notes=(res.data||[]).map(mapNote);});}
+function loadSuggestions(){return sb.from("suggestions").select("*").order("created_at",{ascending:false}).then(function(res){state.suggestions=(res.data||[]).map(mapSug);});}
+function loadTemptations(){return sb.from("temptations").select("*").order("created_at",{ascending:false}).then(function(res){state.temptations=(res.data||[]).map(mapTemp);});}
+function loadCounter(){return sb.from("counters").select("clean_since").eq("user_id",myUid).maybeSingle().then(function(res){state.meClean=(res.data&&res.data.clean_since)?+new Date(res.data.clean_since):null;});}
+function loadAll(){
+  state=blankState();
+  return Promise.all([loadProfiles(),loadMessages(),loadStudies(),loadNotes(),loadSuggestions(),loadTemptations(),loadCounter()]).catch(function(){});
 }
-function normalize(p){
-  if(!Array.isArray(p.temptations))p.temptations=[];
-  if(!Array.isArray(p.suggestions))p.suggestions=[];
-  if(!Array.isArray(p.studies))p.studies=[];
-  if(!Array.isArray(p.notes))p.notes=[];
-  if(!Array.isArray(p.messages))p.messages=[];
-  if(!Array.isArray(p.resets))p.resets=[];
-  if(typeof p.mateNumber!=="string")p.mateNumber="";
-  return p;
+
+/* ---- cloud writes ---- */
+var Cloud={
+  addMessage:function(text,kind){return sb.from("messages").insert({pair_id:myPairId,sender:myUid,kind:kind||"text",body:text});},
+  addStudy:function(o){return sb.from("studies").insert({pair_id:myPairId,author:myUid,title:o.title,passage:o.passage,scripture:o.scripture,ref:o.ref,notes:o.notes});},
+  updStudy:function(id,o){return sb.from("studies").update({title:o.title,passage:o.passage,scripture:o.scripture,ref:o.ref,notes:o.notes}).eq("id",id);},
+  delStudy:function(id){return sb.from("studies").delete().eq("id",id);},
+  addNote:function(o){return sb.from("notes").insert({pair_id:myPairId,author:myUid,title:o.title,body:o.body,shared:!!o.shared});},
+  updNote:function(id,o){return sb.from("notes").update({title:o.title,body:o.body,shared:!!o.shared}).eq("id",id);},
+  delNote:function(id){return sb.from("notes").delete().eq("id",id);},
+  addSuggestion:function(text){return sb.from("suggestions").insert({pair_id:myPairId,author:myUid,body:text});},
+  addTemptation:function(o){return sb.from("temptations").insert({pair_id:myPairId,author:myUid,what:o.what,prayer:o.prayer,plan:o.plan});},
+  updTemptation:function(id,o){return sb.from("temptations").update({what:o.what,prayer:o.prayer,plan:o.plan}).eq("id",id);},
+  delTemptation:function(id){return sb.from("temptations").delete().eq("id",id);},
+  setCounter:function(ts){return sb.from("counters").upsert({user_id:myUid,clean_since:ts?new Date(ts).toISOString():null,updated_at:new Date().toISOString()});}
+};
+function setMyCounter(ts){state.meClean=ts;renderHome();Cloud.setCounter(ts).catch(function(){});}
+
+/* ---- realtime: changes on either phone refresh the other live ---- */
+var rtChannel=null;
+function startRealtime(){
+  try{if(rtChannel)sb.removeChannel(rtChannel);}catch(e){}
+  rtChannel=sb.channel("pair-"+myPairId)
+    .on("postgres_changes",{event:"*",schema:"public",table:"messages"},function(){loadMessages().then(function(){if(!el("screen-messages").hidden)renderMessages();});})
+    .on("postgres_changes",{event:"*",schema:"public",table:"studies"},function(){loadStudies().then(renderStudies);})
+    .on("postgres_changes",{event:"*",schema:"public",table:"notes"},function(){loadNotes().then(renderNotes);})
+    .on("postgres_changes",{event:"*",schema:"public",table:"suggestions"},function(){loadSuggestions();})
+    .on("postgres_changes",{event:"*",schema:"public",table:"counters"},function(){loadCounter().then(renderHome);})
+    .on("postgres_changes",{event:"*",schema:"public",table:"profiles"},function(){loadProfiles().then(renderHome);})
+    .subscribe();
 }
 
 /* ---------------- scripture ---------------- */
@@ -753,79 +826,204 @@ function shakeDots(){var d=el("dots");d.classList.add("err");setTimeout(function
 function fail(msg){shakeDots();entered="";renderDots();el("lockHint").textContent=msg;}
 
 /* --- screen toggles within the lock --- */
-function showPicker(){
-  lockMode="pick"; currentProfile=null; state=null; entered=""; firstEntry="";
-  el("picker").hidden=false;
-  el("dots").hidden=true; el("keypad").hidden=true; el("recoveryBox").hidden=true;
-  el("pickBack").hidden=true; el("secretSpot").hidden=true;
-  el("lockTitle").textContent="Who are you?";
-  el("lockHint").textContent="Tap your name to carry on.";
+var setupName="", setupMode="";
+function hideLockPanels(){
+  el("setup").hidden=true; el("dots").hidden=true; el("keypad").hidden=true;
+  el("recoveryBox").hidden=true; el("pickBack").hidden=true; el("secretSpot").hidden=true;
 }
 function showKeypadScreen(){
-  el("picker").hidden=true;
-  el("dots").hidden=false; el("keypad").hidden=false; el("recoveryBox").hidden=true;
-  el("pickBack").hidden=false; el("secretSpot").hidden=false;
+  hideLockPanels();
+  el("dots").hidden=false; el("keypad").hidden=false; el("secretSpot").hidden=false;
   renderDots();
 }
-function selectProfile(name){
-  currentProfile=name; entered=""; firstEntry="";
-  var p=store.profiles[name];
-  if(p && p.passcode && p.passcode.length===PIN_LEN){
-    state=normalize(p); lockMode="enter";
-    el("lockTitle").textContent="Welcome back, "+name;
-    el("lockHint").textContent="Enter your passcode";
-  } else {
-    state=normalize(p||newProfile(name));
-    if(!(state.passcode&&state.passcode.length===PIN_LEN))state.passcode=null;
-    lockMode="set";
-    el("lockTitle").textContent="Set "+name+"'s passcode";
-    el("lockHint").textContent="Pick "+PIN_LEN+" digits — you'll use these to get in.";
-  }
+function setBusy(title,hint){ hideLockPanels(); el("lockTitle").textContent=title; el("lockHint").textContent=hint||""; }
+
+/* ---------- setup screens ---------- */
+function showSetupChoose(){
+  lockMode="choose"; hideLockPanels();
+  el("lockTitle").textContent="Welcome to Alongside";
+  el("lockHint").textContent="You two walk this together. Set up your shared space.";
+  var s=el("setup"); s.hidden=false;
+  s.innerHTML=
+    '<button class="su-opt" id="su_create"><b>Create our space</b><span>Start it, then share a code with your mate</span></button>'+
+    '<button class="su-opt" id="su_join"><b>Join a space</b><span>Mate already made one? Enter their code</span></button>';
+  el("su_create").onclick=function(){setupMode="create";showSetupName();};
+  el("su_join").onclick=function(){setupMode="join";showSetupName();};
+}
+function showSetupName(){
+  lockMode="name"; hideLockPanels();
+  el("lockTitle").textContent="What's your first name?";
+  el("lockHint").textContent="Your mate will see this.";
+  var s=el("setup"); s.hidden=false;
+  s.innerHTML=
+    '<div><label>Your name</label><input id="su_name" autocomplete="given-name" placeholder="e.g. James" value="'+esc(setupName)+'"></div>'+
+    '<button class="btn btn-primary btn-full" id="su_next">Continue</button>'+
+    '<button class="su-back" id="su_back">‹ Back</button>';
+  el("su_back").onclick=showSetupChoose;
+  var go1=function(){
+    var v=el("su_name").value.trim(); if(!v){el("su_name").focus();return;}
+    setupName=v;
+    if(setupMode==="create")doCreateSpace(); else showSetupJoinCode();
+  };
+  el("su_next").onclick=go1;
+  el("su_name").addEventListener("keydown",function(e){if(e.key==="Enter")go1();});
+  setTimeout(function(){try{el("su_name").focus();}catch(e){}},80);
+}
+function showSetupJoinCode(){
+  lockMode="joincode"; hideLockPanels();
+  el("lockTitle").textContent="Enter the space code";
+  el("lockHint").textContent="The 6 characters your mate shared with you.";
+  var s=el("setup"); s.hidden=false;
+  s.innerHTML=
+    '<div><label>Space code</label><input id="su_code" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="e.g. 7K4PQ2" maxlength="6" style="text-transform:uppercase;letter-spacing:4px;font-family:var(--ff-display)"></div>'+
+    '<button class="btn btn-primary btn-full" id="su_join2">Join</button>'+
+    '<button class="su-back" id="su_back">‹ Back</button>';
+  el("su_back").onclick=showSetupName;
+  var go2=function(){
+    var c=el("su_code").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
+    if(c.length<4){el("su_code").focus();return;}
+    doJoinSpace(c);
+  };
+  el("su_join2").onclick=go2;
+  el("su_code").addEventListener("keydown",function(e){if(e.key==="Enter")go2();});
+  setTimeout(function(){try{el("su_code").focus();}catch(e){}},80);
+}
+function showShareCode(code){
+  lockMode="sharecode"; hideLockPanels();
+  el("lockTitle").textContent="Your space is ready";
+  el("lockHint").textContent="Share this code with your mate — their phone uses it to join.";
+  var s=el("setup"); s.hidden=false;
+  s.innerHTML=
+    '<div class="code-chip">'+esc(code)+'</div>'+
+    '<p class="su-note">On their phone: open Alongside, tap <b>Join a space</b>, enter this code. You can carry on now — set your passcode next.</p>'+
+    '<button class="btn btn-primary btn-full" id="su_setpin">Set my passcode</button>';
+  el("su_setpin").onclick=function(){beginSetPin();};
+}
+
+/* ---------- auth ---------- */
+function ensureSignedUp(code,role,name){
+  var email=credEmail(code,role), pwd=credPwd(code,role);
+  return sb.auth.signUp({email:email,password:pwd,options:{data:{name:name}}}).then(function(res){
+    if(res.error){ return sb.auth.signInWithPassword({email:email,password:pwd}); }
+    return res;
+  });
+}
+function afterAuth(){
+  return sb.from("profiles").select("pair_id,name").eq("id",myUid).maybeSingle().then(function(res){
+    myPairId=res.data&&res.data.pair_id; return !!myPairId;
+  }).catch(function(){return false;});
+}
+function signInAcct(){
+  if(!acct||!acct.code)return Promise.resolve(false);
+  return sb.auth.signInWithPassword({email:credEmail(acct.code,acct.role),password:credPwd(acct.code,acct.role)})
+    .then(function(res){ if(res.error||!res.data||!res.data.user)return false; myUid=res.data.user.id; myRole=acct.role; return afterAuth(); })
+    .catch(function(){return false;});
+}
+function doCreateSpace(){
+  setBusy("Creating your space…","One moment.");
+  var code=newCode();
+  acct={code:code,role:"a",name:setupName,passcode:null,mateNumber:"",resets:[]};
+  ensureSignedUp(code,"a",setupName).then(function(res){
+    if(res.error)throw res.error;
+    myUid=(res.data.user||(res.data.session&&res.data.session.user)).id; myRole="a";
+    return sb.rpc("enter_space",{space_code:code,my_role:"a"});
+  }).then(function(r){ if(r&&r.error)throw r.error; return sb.from("profiles").update({name:setupName}).eq("id",myUid); })
+    .then(function(){ return afterAuth(); })
+    .then(function(){ return seedSpace(); })
+    .then(function(){ saveAcct(); showShareCode(code); })
+    .catch(function(e){ setupError(e,"create"); });
+}
+function doJoinSpace(code){
+  setBusy("Joining the space…","One moment.");
+  acct={code:code,role:"b",name:setupName,passcode:null,mateNumber:"",resets:[]};
+  ensureSignedUp(code,"b",setupName).then(function(res){
+    if(res.error)throw res.error;
+    myUid=(res.data.user||(res.data.session&&res.data.session.user)).id; myRole="b";
+    return sb.rpc("enter_space",{space_code:code,my_role:"b"});
+  }).then(function(r){ if(r&&r.error)throw r.error; return sb.from("profiles").update({name:setupName}).eq("id",myUid); })
+    .then(function(){ return afterAuth(); })
+    .then(function(ok){ if(!ok)throw new Error("Couldn't find that space — double-check the code."); saveAcct(); beginSetPin(); })
+    .catch(function(e){ setupError(e,"join"); });
+}
+function seedSpace(){
+  return sb.from("messages").insert(SEED.messages.map(function(m){return {pair_id:myPairId,sender:myUid,kind:"text",body:m.text};}))
+    .then(function(){return sb.from("studies").insert(SEED.studies.map(function(s){return {pair_id:myPairId,author:myUid,title:s.title,passage:s.passage,scripture:s.scripture,ref:s.ref,notes:s.notes};}));})
+    .catch(function(){});
+}
+function setupError(e,which){
+  var msg=(e&&e.message)?e.message:"Something went wrong";
+  el("lockTitle").textContent="Hmm — let's try again";
+  el("lockHint").textContent="";
+  var s=el("setup"); s.hidden=false;
+  s.innerHTML='<p class="su-note">'+esc(msg)+'</p><button class="btn btn-primary btn-full" id="su_retry">Try again</button>';
+  el("su_retry").onclick=function(){ if(which==="join")showSetupJoinCode(); else showSetupChoose(); };
+}
+
+/* ---------- passcode ---------- */
+function beginSetPin(){
+  lockMode="set"; entered=""; firstEntry="";
+  el("lockTitle").textContent="Set a passcode";
+  el("lockHint").textContent="Pick "+PIN_LEN+" digits — you'll use these to get in.";
+  showKeypadScreen();
+}
+function beginEnterPin(){
+  lockMode="enter"; entered=""; firstEntry="";
+  el("lockTitle").textContent="Welcome back"+(acct&&acct.name?", "+acct.name:"");
+  el("lockHint").textContent="Enter your passcode";
   showKeypadScreen();
 }
 function submitCode(){
   if(lockMode==="enter"){
-    if(entered===state.passcode)unlock();
+    if(acct&&entered===acct.passcode)unlock();
     else fail("That's not it — try again");
   } else if(lockMode==="set"){
     firstEntry=entered;entered="";renderDots();lockMode="confirm";
     el("lockTitle").textContent="Confirm it";el("lockHint").textContent="Enter the same "+PIN_LEN+" digits again";
   } else if(lockMode==="confirm"){
-    if(entered===firstEntry){
-      state.passcode=firstEntry;save();unlock();
-    } else {
+    if(entered===firstEntry){ acct.passcode=firstEntry; saveAcct(); unlock(); }
+    else {
       entered="";firstEntry="";renderDots();lockMode="set";shakeDots();
-      el("lockTitle").textContent="Set "+currentProfile+"'s passcode";el("lockHint").textContent="Those didn't match. Pick "+PIN_LEN+" digits.";
+      el("lockTitle").textContent="Set a passcode";el("lockHint").textContent="Those didn't match. Pick "+PIN_LEN+" digits.";
     }
   }
 }
-function showKeypad(on){
-  el("keypad").hidden=!on; el("dots").hidden=!on; el("recoveryBox").hidden=on;
-}
 function onSecret(){
-  if(lockMode==="pick")return;
-  if(lockMode==="master"){
-    lockMode=(state&&state.passcode)?"enter":"set"; showKeypad(true);
-    if(lockMode==="enter"){el("lockTitle").textContent="Welcome back, "+currentProfile;el("lockHint").textContent="Enter your passcode";}
-    else{el("lockTitle").textContent="Set "+currentProfile+"'s passcode";el("lockHint").textContent="Pick "+PIN_LEN+" digits.";}
-    return;
-  }
-  lockMode="master"; showKeypad(false);
-  el("lockTitle").textContent="";
-  el("lockHint").textContent="Enter word";
+  if(!acct||!acct.code)return;
+  if(lockMode==="master"){ beginEnterPin(); return; }
+  lockMode="master"; hideLockPanels(); el("secretSpot").hidden=false;
+  el("recoveryBox").hidden=false;
+  el("lockTitle").textContent=""; el("lockHint").textContent="Enter word";
   el("recoveryInput").value=""; el("recoverySubmit").textContent="Go";
   setTimeout(function(){try{el("recoveryInput").focus();}catch(e){}},60);
 }
 function onRecoverySubmit(){
   var val=el("recoveryInput").value.trim().toLowerCase();
   if(lockMode==="master"){
-    if(val===MASTER_WORD){ if(!state)state=normalize(newProfile(currentProfile||"James")); showKeypad(true); unlock(); }
+    if(val===MASTER_WORD){ unlock(); }
     else{el("recoveryInput").value="";el("lockHint").textContent="Enter word";}
   }
 }
-function initLock(){ buildKeypad(); showPicker(); }
-function lockApp(){ el("app").hidden=true; el("lock").hidden=false; if(clockTimer){clearInterval(clockTimer);clockTimer=null;} initLock(); }
-function unlock(){ save(); el("lock").hidden=true; el("app").hidden=false; renderAll(); }
+function initLock(){
+  buildKeypad();
+  setBusy("Alongside","Loading…");
+  if(acct&&acct.code&&acct.passcode){
+    signInAcct().then(function(ok){
+      if(ok){ beginEnterPin(); }
+      else { setBusy("Alongside","Couldn't connect. Check your internet, then tap here to retry."); el("lockHint").style.cursor="pointer"; el("lockHint").onclick=function(){el("lockHint").onclick=null;initLock();}; }
+    });
+    return;
+  }
+  if(acct&&acct.code){ signInAcct().then(function(ok){ if(ok)beginSetPin(); else showSetupChoose(); }); return; }
+  showSetupChoose();
+}
+function lockApp(){ el("app").hidden=true; el("lock").hidden=false; if(clockTimer){clearInterval(clockTimer);clockTimer=null;} if(acct&&acct.passcode){beginEnterPin();} else {initLock();} }
+function unlock(){
+  setBusy("Alongside","Getting everything…");
+  var finish=function(){ el("lock").hidden=true; el("app").hidden=false; renderAll(); startRealtime(); };
+  var proceed=function(){ loadAll().then(finish).catch(finish); };
+  if(myUid&&myPairId)proceed();
+  else signInAcct().then(function(ok){ if(ok)proceed(); else { el("lockHint").textContent="Couldn't connect — check your internet and try again."; } });
+}
 
 document.addEventListener("keydown",function(e){
   if(!el("lock")||el("lock").hidden)return;
@@ -943,19 +1141,22 @@ function openNote(id){
   var n=state.notes.find(function(x){return x.id===id;});if(!n)return;
   lastList="notes";
   var badge=n.shared?'<span class="badge shared">Shared with '+esc(state.themName)+'</span>':'<span class="badge private">Private — just you</span>';
+  if(!n.mine)badge='<span class="badge shared">'+esc(state.themName)+' shared this with you</span>';
   el("detailContent").innerHTML=
     '<div class="meta" style="display:flex;gap:8px;align-items:center;margin-bottom:6px">'+badge+'<span class="xsmall faint">'+fmtTime(n.date)+'</span></div>'+
     '<h1 style="font-size:25px;margin:2px 0 16px">'+esc(n.title||"Untitled")+'</h1>'+
     '<p class="note-body">'+esc(n.body)+'</p>'+
-    '<div class="row" style="margin-top:22px;gap:10px">'+
+    (n.mine?('<div class="row" style="margin-top:22px;gap:10px">'+
       '<button class="btn btn-ghost btn-sm" id="dEdit">Edit</button>'+
       '<button class="btn btn-ghost btn-sm" id="dShare">'+(n.shared?'Make private':'Share with mate')+'</button>'+
       '<button class="btn btn-ghost btn-sm" id="dDel" style="color:var(--help)">Delete</button>'+
-    '</div>';
+    '</div>'):'');
   go("detail");
-  el("dEdit").onclick=function(){noteSheet(n);};
-  el("dShare").onclick=function(){n.shared=!n.shared;save();openNote(id);renderNotes();};
-  el("dDel").onclick=function(){confirmDelete("note",n.id);};
+  if(n.mine){
+    el("dEdit").onclick=function(){noteSheet(n);};
+    el("dShare").onclick=function(){ Cloud.updNote(n.id,{title:n.title,body:n.body,shared:!n.shared}).then(loadNotes).then(function(){renderNotes();openNote(id);}).catch(function(){}); };
+    el("dDel").onclick=function(){confirmDelete("note",n.id);};
+  }
 }
 
 /* ---------------- render: temptations (private) ---------------- */
@@ -1003,17 +1204,18 @@ function temptationSheet(t){
   el("f_cancel").onclick=closeSheet;
   el("f_save").onclick=function(){
     var what=el("f_what").value.trim();if(!what){el("f_what").focus();return;}
-    if(ed){Object.assign(t,{what:what,prayer:el("f_prayer").value.trim(),plan:el("f_plan").value.trim(),example:false});}
-    else{state.temptations.push({id:uid(),what:what,prayer:el("f_prayer").value.trim(),plan:el("f_plan").value.trim(),date:Date.now()});}
-    save();closeSheet();renderTemptations();
-    if(ed)openTemptation(t.id);else go("temptations");
+    var o={what:what,prayer:el("f_prayer").value.trim(),plan:el("f_plan").value.trim()};
+    closeSheet();
+    var p=ed?Cloud.updTemptation(t.id,o):Cloud.addTemptation(o);
+    p.then(loadTemptations).then(function(){renderTemptations();if(ed)openTemptation(t.id);else go("temptations");}).catch(function(){});
+    if(!ed)go("temptations");
   };
 }
 function confirmDeleteTemp(id){
   openSheet('<h2>Delete this?</h2><p class="small muted">This cannot be undone.</p>'+
     '<div class="row" style="margin-top:18px;gap:10px"><button class="btn btn-full" id="f_del" style="background:var(--help);color:#fff">Delete</button><button class="btn btn-ghost" id="f_cancel">Keep it</button></div>');
   el("f_cancel").onclick=closeSheet;
-  el("f_del").onclick=function(){state.temptations=state.temptations.filter(function(x){return x.id!==id;});save();closeSheet();renderTemptations();go("temptations");};
+  el("f_del").onclick=function(){closeSheet();Cloud.delTemptation(id).then(loadTemptations).then(function(){renderTemptations();go("temptations");}).catch(function(){});};
 }
 
 /* ---------------- render: reflections / resets (private) ---------------- */
@@ -1060,9 +1262,9 @@ function renderMessages(){
   var last=t.lastElementChild; if(last)last.scrollIntoView({block:"nearest"});
 }
 function sendMsg(text,from){
-  text=(text||"").trim();if(!text&&from==="me")return;
-  state.messages.push({id:uid(),from:from||"me",text:text,time:Date.now()});
-  save();renderMessages();
+  text=(text||"").trim();if(!text&&from!=="pray")return;
+  var kind=(from==="pray")?"pray":"text";
+  Cloud.addMessage(text,kind).then(loadMessages).then(renderMessages).catch(function(){});
 }
 
 /* ---------------- empty state ---------------- */
@@ -1090,14 +1292,12 @@ function studySheet(s){
   el("f_cancel").onclick=closeSheet;
   el("f_save").onclick=function(){
     var title=el("f_title").value.trim();if(!title){el("f_title").focus();return;}
-    if(ed){Object.assign(s,{title:title,passage:el("f_passage").value.trim(),
-      scripture:el("f_scripture").value.trim(),ref:el("f_ref").value.trim(),
-      notes:el("f_notes").value.trim(),example:false});}
-    else{state.studies.push({id:uid(),title:title,passage:el("f_passage").value.trim(),
-      scripture:el("f_scripture").value.trim(),ref:el("f_ref").value.trim(),
-      notes:el("f_notes").value.trim(),date:Date.now()});}
-    save();closeSheet();renderStudies();
-    if(ed)openStudy(s.id);else go("studies");
+    var o={title:title,passage:el("f_passage").value.trim(),scripture:el("f_scripture").value.trim(),
+      ref:el("f_ref").value.trim(),notes:el("f_notes").value.trim()};
+    closeSheet();
+    var p=ed?Cloud.updStudy(s.id,o):Cloud.addStudy(o);
+    p.then(loadStudies).then(function(){renderStudies();go(ed?"detail":"studies");if(ed)openStudy(s.id);}).catch(function(){});
+    if(!ed)go("studies");
   };
 }
 
@@ -1123,10 +1323,11 @@ function noteSheet(n){
   el("f_save").onclick=function(){
     var title=el("f_title").value.trim(),body=el("f_body").value.trim();
     if(!title&&!body){el("f_title").focus();return;}
-    if(ed){Object.assign(n,{title:title,body:body,shared:chosen,example:false});}
-    else{state.notes.push({id:uid(),title:title,body:body,shared:chosen,date:Date.now()});}
-    save();closeSheet();renderNotes();
-    if(ed)openNote(n.id);else go("notes");
+    var o={title:title,body:body,shared:chosen};
+    closeSheet();
+    var p=ed?Cloud.updNote(n.id,o):Cloud.addNote(o);
+    p.then(loadNotes).then(function(){renderNotes();if(ed)openNote(n.id);else go("notes");}).catch(function(){});
+    if(!ed)go("notes");
   };
 }
 
@@ -1135,10 +1336,9 @@ function confirmDelete(kind,id){
     '<div class="row" style="margin-top:18px;gap:10px"><button class="btn btn-full" id="f_del" style="background:var(--help);color:#fff">Delete</button><button class="btn btn-ghost" id="f_cancel">Keep it</button></div>');
   el("f_cancel").onclick=closeSheet;
   el("f_del").onclick=function(){
-    if(kind==="study")state.studies=state.studies.filter(function(x){return x.id!==id;});
-    else state.notes=state.notes.filter(function(x){return x.id!==id;});
-    save();closeSheet();
-    if(kind==="study"){renderStudies();go("studies");}else{renderNotes();go("notes");}
+    closeSheet();
+    if(kind==="study"){ Cloud.delStudy(id).then(loadStudies).then(function(){renderStudies();go("studies");}).catch(function(){}); }
+    else { Cloud.delNote(id).then(loadNotes).then(function(){renderNotes();go("notes");}).catch(function(){}); }
   };
 }
 
@@ -1154,8 +1354,7 @@ function setDateSheet(which){
   el("f_save").onclick=function(){
     var v=el("f_date").value; if(!v)return;
     var ts=new Date(v+"T00:00:00").getTime();
-    if(which==='me')state.meClean=ts; else state.themClean=ts;
-    save();closeSheet();renderHome();
+    closeSheet();setMyCounter(ts);
   };
 }
 function resetSheet(){
@@ -1168,11 +1367,11 @@ function resetSheet(){
     +'<button class="btn btn-ghost btn-full" id="f_skip" style="margin-top:10px">Just reset, no note</button>'
     +'<button class="btn btn-ghost btn-full" id="f_date2" style="margin-top:10px">Set a specific date instead</button>');
   el("f_date2").onclick=function(){closeSheet();setDateSheet('me');};
-  el("f_skip").onclick=function(){state.meClean=Date.now();save();closeSheet();renderHome();};
+  el("f_skip").onclick=function(){closeSheet();setMyCounter(Date.now());};
   el("f_save").onclick=function(){
     var w=el("f_what").value.trim(),im=el("f_improve").value.trim(),pr=el("f_prayer").value.trim();
-    if(w||im||pr){state.resets.push({id:uid(),what:w,improve:im,prayer:pr,date:Date.now()});}
-    state.meClean=Date.now();save();closeSheet();renderHome();renderResets();
+    if(w||im||pr){state.resets.push({id:uid(),what:w,improve:im,prayer:pr,date:Date.now()});saveAcct();}
+    closeSheet();setMyCounter(Date.now());renderResets();
   };
 }
 el("meReset").onclick=function(){
@@ -1229,10 +1428,8 @@ el("throughBtn").onclick=function(){
   closeHelp(); go("home");
 };
 function sendHelpText(){
-  var num=state.mateNumber;
-  var text=state.meName+" needs prayer right now 🙏 — in a hard moment. (sent from Alongside)";
-  try{window.location.href="sms:"+num+"&body="+encodeURIComponent(text);}catch(e){}
-  var b=el("tellBtn");b.innerHTML="Opening Messages…";
+  sendMsg((state.meName||"Your mate")+" needs prayer right now 🙏","pray");
+  var b=el("tellBtn");b.innerHTML="Sent 🙏 they’ll see it";
   setTimeout(function(){b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 11.5a8 8 0 01-11.5 7.2L4 20l1.3-5A8 8 0 1121 11.5z"/></svg>Tell my mate';},4000);
 }
 function mateNumberSheet(after){
@@ -1246,10 +1443,7 @@ function mateNumberSheet(after){
     state.mateNumber=v;save();closeSheet();if(after)after();
   };
 }
-el("tellBtn").onclick=function(){
-  if(!state.mateNumber){ mateNumberSheet(sendHelpText); return; }
-  sendHelpText();
-};
+el("tellBtn").onclick=function(){ sendHelpText(); };
 
 /* music: auto-play a random worship track, streamed straight from the server (reliable on iPhone). Synth pad is the fallback. */
 var trackIndex=0, musicPlaying=false;
@@ -1340,7 +1534,8 @@ function suggestionSheet(){
   el("f_cancel").onclick=closeSheet;
   el("f_save").onclick=function(){
     var v=el("f_sugg").value.trim();if(!v)return;
-    state.suggestions.push({id:uid(),text:v,date:Date.now()});save();suggestionSheet();
+    Cloud.addSuggestion(v).then(loadSuggestions).then(suggestionSheet).catch(function(){});
+    el("f_sugg").value="";
   };
   setTimeout(function(){try{el("f_sugg").focus();}catch(e){}},60);
 }
@@ -1361,10 +1556,8 @@ function renderAll(){renderHome();renderStudies();renderNotes();renderMessages()
 el("secretSpot").onclick=onSecret;
 el("recoverySubmit").onclick=onRecoverySubmit;
 el("recoveryInput").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();onRecoverySubmit();}});
-el("pickBack").onclick=showPicker;
 el("resetsLink").onclick=function(){renderResets();go("resets");};
 el("resetsBack").onclick=function(){go("home");};
-document.querySelectorAll(".pick-btn").forEach(function(b){b.onclick=function(){selectProfile(b.dataset.name);};});
 el("lockBtn").onclick=lockApp;
 initLock();
 </script>
