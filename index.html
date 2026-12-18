@@ -642,31 +642,41 @@ function credEmail(code,role){return role+"."+String(code).toLowerCase()+"@along
 function credPwd(code,role){return "Alongside_"+String(code).toUpperCase()+"_"+role+"_2026";}
 function newCode(){var a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",s="";for(var i=0;i<6;i++)s+=a[Math.floor(Math.random()*a.length)];return s;}
 
-/* ---- this phone can hold BOTH accounts of the shared space ---- */
+/* ---- both profiles belong to the shared space; each phone just remembers the
+       space code + the two names, and every PIN lives with its account in the
+       cloud, so either person can open their real account on either phone ---- */
 var DKEY="alongside.device.v1";
 function loadDev(){
-  try{ var d=JSON.parse(localStorage.getItem(DKEY)); if(d&&d.code&&d.roles)return d; }catch(e){}
-  /* migrate the earlier single-account format */
+  try{
+    var d=JSON.parse(localStorage.getItem(DKEY));
+    if(d&&d.code){
+      d.names=d.names||{};
+      if(d.roles){ /* migrate from the per-device-pass format */
+        if(d.roles.a&&d.roles.a.name)d.names.a=d.names.a||d.roles.a.name;
+        if(d.roles.b&&d.roles.b.name)d.names.b=d.names.b||d.roles.b.name;
+        delete d.roles; localStorage.setItem(DKEY,JSON.stringify(d));
+      }
+      return d;
+    }
+  }catch(e){}
   try{
     var old=JSON.parse(localStorage.getItem("alongside.acct.v1"));
     if(old&&old.code){
-      var d2={code:old.code,roles:{}};
-      d2.roles[old.role||"a"]={name:old.name||"You",pass:old.passcode||null};
+      var d2={code:old.code,names:{}}; d2.names[old.role||"a"]=old.name||"You";
       try{localStorage.setItem("alongside.priv."+old.code+"."+(old.role||"a"),JSON.stringify({mateNumber:old.mateNumber||"",resets:old.resets||[]}));}catch(e){}
-      localStorage.setItem(DKEY,JSON.stringify(d2));
-      return d2;
+      localStorage.setItem(DKEY,JSON.stringify(d2)); return d2;
     }
   }catch(e){}
   return null;
 }
-var dev=loadDev();   /* {code, roles:{ a:{name,pass}, b:{name,pass} }} */
-var curRole=null;    /* which account is signed in this session */
+var dev=loadDev();   /* {code, names:{a,b}} */
+var curRole=null;    /* which profile is signed in this session */
 function saveDev(){ try{ if(dev)localStorage.setItem(DKEY,JSON.stringify(dev)); }catch(e){} }
-function roleEntry(role){ return (dev&&dev.roles&&dev.roles[role])||null; }
-function roleName(role){ var r=roleEntry(role); return (r&&r.name)||""; }
+function roleName(role){ return (dev&&dev.names&&dev.names[role])||""; }
 function otherRole(role){ return role==="a"?"b":"a"; }
+function knownRoles(){ var out=[]; ["a","b"].forEach(function(r){ if(roleName(r))out.push(r); }); return out; }
 
-/* ---- each person's private bits stay on THIS phone (reset notes, mate number) ---- */
+/* ---- each person's phone-only bits (reset reflections, mate number) ---- */
 function privKey(role){ return "alongside.priv."+(dev?dev.code:"x")+"."+role; }
 function loadPriv(role){ try{return JSON.parse(localStorage.getItem(privKey(role)))||{};}catch(e){return {};} }
 function savePriv(){ try{ if(curRole&&state)localStorage.setItem(privKey(curRole),JSON.stringify({mateNumber:state.mateNumber,resets:state.resets}));}catch(e){} }
@@ -712,9 +722,9 @@ var SEED={
 
 var state=null;
 function blankState(){
-  var r=roleEntry(curRole)||{}; var pv=curRole?loadPriv(curRole):{};
-  return {meName:r.name||"You",themName:"Your mate",meClean:null,themClean:null,
-    passcode:r.pass||null,mateNumber:pv.mateNumber||"",
+  var pv=curRole?loadPriv(curRole):{};
+  return {meName:roleName(curRole)||"You",themName:"Your mate",meClean:null,themClean:null,
+    passcode:null,mateNumber:pv.mateNumber||"",
     studies:[],notes:[],messages:[],suggestions:[],temptations:[],resets:pv.resets||[]};
 }
 
@@ -726,11 +736,13 @@ function mapSug(r){return {id:r.id,text:r.body,date:+new Date(r.created_at),auth
 function mapTemp(r){return {id:r.id,what:r.what,prayer:r.prayer,plan:r.plan,date:+new Date(r.created_at)};}
 
 /* ---- loaders (pull the live truth from the shared space) ---- */
-function loadProfiles(){return sb.from("profiles").select("id,name,pair_id").then(function(res){
+function loadProfiles(){return sb.from("profiles").select("id,name,pair_id,role").then(function(res){
+  dev=dev||{names:{}}; dev.names=dev.names||{};
   (res.data||[]).forEach(function(p){
-    if(p.id===myUid){if(p.name)state.meName=p.name;}
-    else if(p.pair_id&&p.pair_id===myPairId){state.themName=p.name||"Your mate";}
+    if(p.id===myUid){ if(p.name){state.meName=p.name; dev.names[myRole]=p.name;} }
+    else if(p.pair_id&&p.pair_id===myPairId){ state.themName=p.name||"Your mate"; var orr=p.role||otherRole(myRole); dev.names[orr]=p.name||dev.names[orr]; }
   });
+  saveDev();
 });}
 function loadMessages(){return sb.from("messages").select("*").order("created_at").then(function(res){state.messages=(res.data||[]).map(mapMsg);});}
 function loadStudies(){return sb.from("studies").select("*").order("created_at",{ascending:false}).then(function(res){state.studies=(res.data||[]).map(mapStudy);});}
@@ -847,7 +859,7 @@ function shakeDots(){var d=el("dots");d.classList.add("err");setTimeout(function
 function fail(msg){shakeDots();entered="";renderDots();el("lockHint").textContent=msg;}
 
 /* --- screen toggles within the lock --- */
-var setupName="", setupMode="", addRole="b";
+var setupName="", setupMode="";
 function hideLockPanels(){
   el("setup").hidden=true; el("dots").hidden=true; el("keypad").hidden=true;
   el("recoveryBox").hidden=true; el("pickBack").hidden=true; el("secretSpot").hidden=true;
@@ -885,11 +897,10 @@ function showSetupName(){
     var v=el("su_name").value.trim(); if(!v){el("su_name").focus();return;}
     setupName=v;
     if(setupMode==="create")doCreateSpace();
-    else if(setupMode==="add")doAddAccount();
     else showSetupJoinCode();
   };
   el("su_next").onclick=go1;
-  el("su_back").onclick=function(){ if(setupMode==="add")showPicker(); else showSetupChoose(); };
+  el("su_back").onclick=showSetupChoose;
   el("su_name").addEventListener("keydown",function(e){if(e.key==="Enter")go1();});
   setTimeout(function(){try{el("su_name").focus();}catch(e){}},80);
 }
@@ -937,6 +948,7 @@ function afterAuth(){
     myPairId=res.data&&res.data.pair_id; return !!myPairId;
   }).catch(function(){return false;});
 }
+/* sign in as a role and bypass the PIN gate (used by the Monkey master word) */
 function signInRole(role){
   if(!dev||!dev.code)return Promise.resolve(false);
   return sb.auth.signInWithPassword({email:credEmail(dev.code,role),password:credPwd(dev.code,role)})
@@ -944,11 +956,7 @@ function signInRole(role){
     .catch(function(){return false;});
 }
 function registerRole(role){
-  /* the space code is set in dev.code before calling */
-  dev.roles=dev.roles||{};
-  if(!dev.roles[role])dev.roles[role]={name:setupName,pass:null};
-  else dev.roles[role].name=setupName;
-  curRole=role;
+  dev.names=dev.names||{}; dev.names[role]=setupName; curRole=role; myRole=role;
   return ensureSignedUp(dev.code,role,setupName).then(function(res){
     if(res.error)throw res.error;
     myUid=(res.data.user||(res.data.session&&res.data.session.user)).id; myRole=role;
@@ -958,26 +966,16 @@ function registerRole(role){
 }
 function doCreateSpace(){
   setBusy("Creating your space…","One moment.");
-  dev={code:newCode(),roles:{}};
+  dev={code:newCode(),names:{}};
   registerRole("a").then(function(){ return seedSpace(); })
     .then(function(){ saveDev(); showShareCode(dev.code); })
     .catch(function(e){ setupError(e,"create"); });
 }
 function doJoinSpace(code){
   setBusy("Joining the space…","One moment.");
-  dev=dev||{roles:{}}; dev.code=code; dev.roles=dev.roles||{};
+  dev=dev||{names:{}}; dev.code=code; dev.names=dev.names||{};
   registerRole("b").then(function(ok){ if(!ok)throw new Error("Couldn't find that space — double-check the code."); saveDev(); beginSetPin("b"); })
     .catch(function(e){ setupError(e,"join"); });
-}
-/* add the OTHER person's account on this same phone (e.g. James on TJ's phone) */
-function startAddAccount(role){
-  setupMode="add"; addRole=role; setupName=roleName(role)||"";
-  showSetupName();
-}
-function doAddAccount(){
-  setBusy("Adding account…","One moment.");
-  registerRole(addRole).then(function(ok){ if(!ok)throw new Error("Couldn't set that up — try again."); saveDev(); beginSetPin(addRole); })
-    .catch(function(e){ setupError(e,"add"); });
 }
 function seedSpace(){
   return sb.from("messages").insert(SEED.messages.map(function(m){return {pair_id:myPairId,sender:myUid,kind:"text",body:m.text};}))
@@ -990,65 +988,78 @@ function setupError(e,which){
   el("lockHint").textContent="";
   var s=el("setup"); s.hidden=false;
   s.innerHTML='<p class="su-note">'+esc(msg)+'</p><button class="btn btn-primary btn-full" id="su_retry">Try again</button>';
-  el("su_retry").onclick=function(){ if(which==="join")showSetupJoinCode(); else if(which==="add")showPicker(); else showSetupChoose(); };
+  el("su_retry").onclick=function(){ if(which==="join")showSetupJoinCode(); else showSetupChoose(); };
 }
 
-/* ---------- who-are-you picker ---------- */
-function hasAnyAccount(){ return dev&&dev.roles&&(roleHasPin("a")||roleHasPin("b")); }
-function roleHasPin(role){ var r=roleEntry(role); return !!(r&&r.pass&&r.pass.length===PIN_LEN); }
+/* ---------- who-are-you picker (both profiles, on either phone) ---------- */
 function avatar(name){ return (name&&name.trim()?name.trim()[0]:"?").toUpperCase(); }
 function showPicker(){
-  lockMode="pick"; curRole=null; hideLockPanels();
+  lockMode="pick"; curRole=null; myUid=null; myPairId=null; hideLockPanels();
   el("lockTitle").textContent="Who's using Alongside?";
   el("lockHint").textContent="Tap your name, then enter your passcode.";
   var s=el("setup"); s.hidden=false; var html="";
   ["a","b"].forEach(function(role){
-    if(roleHasPin(role)){
-      var nm=roleName(role)||"Account";
-      html+='<button class="su-opt pick-acct" data-role="'+role+'" style="flex-direction:row;align-items:center;gap:14px">'+
-        '<span class="pick-ava" style="background:linear-gradient(160deg,'+(role==="a"?"var(--accent),var(--accent-deep)":"var(--gold),#a86f28")+')">'+esc(avatar(nm))+'</span>'+
-        '<b>'+esc(nm)+'</b></button>';
-    }
+    var nm=roleName(role); if(!nm)return;
+    html+='<button class="su-opt pick-acct" data-role="'+role+'" style="flex-direction:row;align-items:center;gap:14px">'+
+      '<span class="pick-ava" style="background:linear-gradient(160deg,'+(role==="a"?"var(--accent),var(--accent-deep)":"var(--gold),#a86f28")+')">'+esc(avatar(nm))+'</span>'+
+      '<b>'+esc(nm)+'</b></button>';
   });
-  /* offer to add the account that isn't set up on this phone yet */
-  var missing = roleHasPin("a")?(roleHasPin("b")?null:"b"):"a";
-  if(missing){
-    var mn=roleName(missing);
-    html+='<button class="su-opt" id="su_add" data-role="'+missing+'"><b>'+(mn?("Add "+esc(mn)+"’s account"):"Add the other account")+'</b><span>For when you share a phone</span></button>';
-  }
   s.innerHTML=html;
   document.querySelectorAll(".pick-acct").forEach(function(b){ b.onclick=function(){ beginEnterPin(b.dataset.role); }; });
-  if(el("su_add"))el("su_add").onclick=function(){ startAddAccount(el("su_add").dataset.role); };
 }
 
 /* ---------- passcode ---------- */
 function beginSetPin(role){
   curRole=role; lockMode="set"; entered=""; firstEntry="";
   el("lockTitle").textContent="Set "+(roleName(role)?roleName(role)+"’s":"a")+" passcode";
-  el("lockHint").textContent="Pick "+PIN_LEN+" digits — you'll use these to get in.";
+  el("lockHint").textContent="Pick "+PIN_LEN+" digits — you'll use these on any phone.";
   showKeypadScreen();
 }
 function beginEnterPin(role){
   curRole=role; lockMode="enter"; entered=""; firstEntry="";
-  el("lockTitle").textContent="Welcome back"+(roleName(role)?", "+roleName(role):"");
+  el("lockTitle").textContent=(roleName(role)?roleName(role):"Welcome")+"’s passcode";
   el("lockHint").textContent="Enter your passcode";
   showKeypadScreen();
 }
+function failPin(role,msg){
+  curRole=role; lockMode="enter"; entered=""; firstEntry="";
+  el("lockTitle").textContent=(roleName(role)?roleName(role):"Welcome")+"’s passcode";
+  el("lockHint").textContent=msg;
+  showKeypadScreen(); shakeDots();
+}
 function submitCode(){
-  var r=roleEntry(curRole);
   if(lockMode==="enter"){
-    if(r&&entered===r.pass)unlock();
-    else fail("That's not it — try again");
+    verifyAndUnlock(curRole, entered);
   } else if(lockMode==="set"){
     firstEntry=entered;entered="";renderDots();lockMode="confirm";
     el("lockTitle").textContent="Confirm it";el("lockHint").textContent="Enter the same "+PIN_LEN+" digits again";
   } else if(lockMode==="confirm"){
-    if(entered===firstEntry){ if(!dev.roles[curRole])dev.roles[curRole]={name:setupName}; dev.roles[curRole].pass=firstEntry; saveDev(); unlock(); }
+    if(entered===firstEntry){ storePin(curRole, firstEntry); }
     else {
       entered="";firstEntry="";renderDots();lockMode="set";shakeDots();
       el("lockTitle").textContent="Set a passcode";el("lockHint").textContent="Those didn't match. Pick "+PIN_LEN+" digits.";
     }
   }
+}
+/* the PIN lives with the account in the cloud, so it works on any phone */
+function storePin(role,pin){
+  setBusy("Saving…","");
+  sb.auth.updateUser({data:{pin:pin}}).then(function(){ saveDev(); unlockLoaded(); }).catch(function(){ unlockLoaded(); });
+}
+function verifyAndUnlock(role,pin){
+  setBusy("Checking…","");
+  sb.auth.signInWithPassword({email:credEmail(dev.code,role),password:credPwd(dev.code,role)}).then(function(res){
+    if(res.error||!res.data||!res.data.user){ failPin(role,"Couldn't connect — check your internet and try again"); return; }
+    var u=res.data.user; var stored=(u.user_metadata&&u.user_metadata.pin)||null;
+    myUid=u.id; myRole=role; curRole=role;
+    if(stored && pin!==stored){ failPin(role,"That's not it — try again"); return; }
+    afterAuth().then(function(){ if(!stored){ beginSetPin(role); } else { unlockLoaded(); } });
+  }).catch(function(){ failPin(role,"Couldn't connect — check your internet and try again"); });
+}
+function unlockLoaded(){
+  setBusy("Alongside","Getting everything…");
+  var show=function(){ el("lock").hidden=true; el("app").hidden=false; renderAll(); startRealtime(); };
+  loadAll().then(show).catch(show);
 }
 function onSecret(){
   if(!dev||!dev.code)return;
@@ -1062,25 +1073,17 @@ function onSecret(){
 function onRecoverySubmit(){
   var val=el("recoveryInput").value.trim().toLowerCase();
   if(lockMode==="master"){
-    if(val===MASTER_WORD){ curRole=curRole||(roleHasPin("a")?"a":"b"); unlock(); }
+    if(val===MASTER_WORD){ var role=curRole||knownRoles()[0]||"a"; setBusy("Alongside","Getting everything…"); signInRole(role).then(function(ok){ if(ok)unlockLoaded(); else el("lockHint").textContent="Couldn't connect — try again."; }); }
     else{el("recoveryInput").value="";el("lockHint").textContent="Enter word";}
   }
 }
 function initLock(){
   buildKeypad();
   setBusy("Alongside","Loading…");
-  if(hasAnyAccount()){ showPicker(); return; }
-  if(dev&&dev.code){ /* space set up but no pin yet */ var r=roleHasPin("a")?"b":"a"; signInRole(r).then(function(ok){ if(ok)beginSetPin(r); else showSetupChoose(); }); return; }
+  if(dev&&dev.code&&knownRoles().length){ showPicker(); return; }
   showSetupChoose();
 }
-function lockApp(){ el("app").hidden=true; el("lock").hidden=false; if(clockTimer){clearInterval(clockTimer);clockTimer=null;} myUid=null;myPairId=null; if(hasAnyAccount())showPicker(); else initLock(); }
-function unlock(){
-  setBusy("Alongside","Getting everything…");
-  var finish=function(){ el("lock").hidden=true; el("app").hidden=false; renderAll(); startRealtime(); };
-  var proceed=function(){ loadAll().then(finish).catch(finish); };
-  if(myUid&&myPairId&&myRole===curRole)proceed();
-  else signInRole(curRole).then(function(ok){ if(ok)proceed(); else { el("lockHint").textContent="Couldn't connect — check your internet and try again."; } });
-}
+function lockApp(){ el("app").hidden=true; el("lock").hidden=false; if(clockTimer){clearInterval(clockTimer);clockTimer=null;} myUid=null;myPairId=null;curRole=null; if(dev&&dev.code&&knownRoles().length)showPicker(); else initLock(); }
 
 document.addEventListener("keydown",function(e){
   if(!el("lock")||el("lock").hidden)return;
