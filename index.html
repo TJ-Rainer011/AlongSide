@@ -676,6 +676,7 @@ function normalize(p){
   if(!Array.isArray(p.notes))p.notes=[];
   if(!Array.isArray(p.messages))p.messages=[];
   if(!Array.isArray(p.resets))p.resets=[];
+  if(typeof p.mateNumber!=="string")p.mateNumber="";
   return p;
 }
 
@@ -1227,11 +1228,27 @@ el("throughBtn").onclick=function(){
   sendMsg("🙏 Reached for help and came through it. Thank you for being in my corner.","me");
   closeHelp(); go("home");
 };
+function sendHelpText(){
+  var num=state.mateNumber;
+  var text=state.meName+" needs prayer right now 🙏 — in a hard moment. (sent from Alongside)";
+  try{window.location.href="sms:"+num+"&body="+encodeURIComponent(text);}catch(e){}
+  var b=el("tellBtn");b.innerHTML="Opening Messages…";
+  setTimeout(function(){b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 11.5a8 8 0 01-11.5 7.2L4 20l1.3-5A8 8 0 1121 11.5z"/></svg>Tell my mate';},4000);
+}
+function mateNumberSheet(after){
+  openSheet('<h2>Your mate\u2019s number</h2><p class="small muted">So the help button can text them the instant you need prayer. Saved only on your phone.</p>'+
+    '<div class="field"><label>Their mobile number</label><input id="f_num" type="tel" inputmode="tel" placeholder="e.g. 07700 900123" value="'+esc(state.mateNumber||"")+'"></div>'+
+    '<div class="row" style="margin-top:18px;gap:10px"><button class="btn btn-primary btn-full" id="f_save">Save</button><button class="btn btn-ghost" id="f_cancel">Cancel</button></div>');
+  el("f_cancel").onclick=closeSheet;
+  el("f_save").onclick=function(){
+    var v=el("f_num").value.trim().replace(/[^0-9+]/g,"");
+    if(!v){el("f_num").focus();return;}
+    state.mateNumber=v;save();closeSheet();if(after)after();
+  };
+}
 el("tellBtn").onclick=function(){
-  state.messages.push({id:uid(),from:"pray",text:"🙏 "+state.themName+", pray for me now — I'm in a hard moment.",time:Date.now()});
-  save();
-  var b=el("tellBtn");b.innerHTML='✓ They know — help is coming';b.disabled=true;
-  setTimeout(function(){b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 11.5a8 8 0 01-11.5 7.2L4 20l1.3-5A8 8 0 1121 11.5z"/></svg>Tell my mate';b.disabled=false;},4000);
+  if(!state.mateNumber){ mateNumberSheet(sendHelpText); return; }
+  sendHelpText();
 };
 
 /* music: auto-play a random worship track, streamed straight from the server (reliable on iPhone). Synth pad is the fallback. */
@@ -1352,11 +1369,8 @@ el("lockBtn").onclick=lockApp;
 initLock();
 </script>
 <script>
-/* No caching: always load fresh, and clear any old stuck version from earlier builds. */
 try{
-  if('serviceWorker' in navigator){
-    navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister();});}).catch(function(){});
-  }
+  if('serviceWorker' in navigator){ navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister();});}).catch(function(){}); }
   if(window.caches&&caches.keys){caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k);});}).catch(function(){});}
 }catch(e){}
 </script>
