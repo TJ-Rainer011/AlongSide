@@ -1,0 +1,199 @@
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F8DDAE"/><stop offset="1" stop-color="#E9A765"/></linearGradient></defs>
+</svg>
+
+<!-- ============ LOCK ============ -->
+<div class="lock" id="lock">
+  <svg class="logo" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+    <rect width="64" height="64" rx="18" fill="var(--green)"/>
+    <path d="M32 14c4 6.5 11.5 8 11.5 17a11.5 11.5 0 11-23 0c0-9 7.5-10.5 11.5-17z" fill="#F6D6A0"/>
+    <path d="M32 30c1.6 2.6 4.6 3.2 4.6 6.8a4.6 4.6 0 11-9.2 0c0-3.6 3-4.2 4.6-6.8z" fill="#E9A765"/>
+  </svg>
+  <h2 id="lockTitle">Alongside</h2>
+  <p class="hint" id="lockHint"></p>
+  <div class="setup" id="setup" hidden></div>
+  <div class="dots" id="dots" aria-hidden="true"></div>
+  <div class="keypad" id="keypad"></div>
+  <div class="recoverybox" id="recoveryBox" hidden>
+    <input type="text" id="recoveryInput" placeholder="Enter word" autocomplete="off" autocapitalize="none" spellcheck="false">
+    <button class="btn btn-primary btn-full" id="recoverySubmit">Go</button>
+  </div>
+  <button class="pickback" id="pickBack" hidden>Cancel</button>
+  <button id="secretSpot" aria-hidden="true" tabindex="-1"></button>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app" hidden>
+  <div class="statusveil"></div>
+  <div class="views">
+
+  <!-- HOME -->
+  <section class="screen" id="screen-home">
+    <div class="lt">
+      <div><p class="eyebrow" id="todayDate"></p><h1 id="greetName">Hello</h1></div>
+      <button class="me-ava press" id="meBtn" aria-label="Settings">?</button>
+    </div>
+
+    <div class="hero" id="hero">
+      <div class="hero-top">
+        <span class="lbl" id="meLabel">Your journey</span>
+        <span class="hero-priv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>Only you</span>
+      </div>
+      <div class="hero-main">
+        <div class="ring">
+          <svg viewBox="0 0 124 124"><circle class="trk" cx="62" cy="62" r="54" fill="none" stroke-width="10"/><circle class="prg" id="ringPrg" cx="62" cy="62" r="54" fill="none" stroke-width="10" stroke-dasharray="339.3" stroke-dashoffset="339.3"/></svg>
+          <div class="ctr"><span class="num" id="meDays">0</span><span class="unit" id="meUnit">days</span></div>
+        </div>
+        <div class="hero-info">
+          <div class="state" id="meSub">Standing strong</div>
+          <div class="clock" id="meClock" hidden>00:00:00</div>
+          <span class="next" id="meNext" hidden></span>
+        </div>
+      </div>
+      <div class="hero-actions">
+        <button class="hbtn-soft" id="meReset">Reset</button>
+        <button class="hbtn-soft" id="resetsLink">What I've learned</button>
+      </div>
+    </div>
+
+    <button class="helpcta press" id="homeHelp">
+      <span class="hc-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.4-9.3-9A5.3 5.3 0 0112 6.6 5.3 5.3 0 0121.3 12C19 16.6 12 21 12 21z"/></svg></span>
+      <span><b>I need help right now</b><span>Worship, Scripture and your mate, instantly</span></span>
+      <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
+    </button>
+
+    <div class="card verse-card">
+      <span class="mark">&ldquo;</span>
+      <p class="eyebrow">Verse for today</p>
+      <p class="q" id="verseText"></p>
+      <p class="ref" id="verseRef"></p>
+    </div>
+
+    <div class="card mate-card">
+      <div class="mate-head">
+        <span class="me-ava" id="mateAva">?</span>
+        <div class="grow"><div class="nm" id="mateName">Your mate</div><div class="sub">Walking this with you</div></div>
+      </div>
+      <div class="tiles">
+        <button class="tile press" id="prayChip"><span class="ti y"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1.5 3 4 4 4 8v6l-4 4-4-4v-6c0-4 2.5-5 4-8z"/><path d="M12 11v10"/></svg></span>I'm praying</button>
+        <button class="tile press" data-go="messages"><span class="ti g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8 8 0 01-11.5 7.2L4 20l1.3-5A8 8 0 1121 11.5z"/></svg></span>Send a word</button>
+        <button class="tile press" data-go="studies"><span class="ti a"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-2-1.5-5-2-8-1.5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-14c-3-.5-6 0-8 1.5z"/><path d="M12 6v14"/></svg></span>Our study</button>
+      </div>
+    </div>
+
+    <p class="group-title">Private to you</p>
+    <div class="group">
+      <button class="grow-row" id="tempCard">
+        <span class="gi" style="background:linear-gradient(150deg,#E28A5C,#C0632B)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg></span>
+        <span class="grow"><span class="gt">Biggest temptations</span><span class="gs" style="display:block">Name them, pray, make a plan</span></span>
+        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
+      </button>
+      <button class="grow-row" id="resetsRow">
+        <span class="gi" style="background:linear-gradient(150deg,#5FA684,#2E6A50)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10M12 10c0-4 3-6 7-6 0 4-3 6-7 6zM12 13c0-3-2.5-5-6-5 0 3 2.5 5 6 5z"/></svg></span>
+        <span class="grow"><span class="gt">What I've learned</span><span class="gs" style="display:block">Reflections from each fresh start</span></span>
+        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
+      </button>
+    </div>
+    <p class="foot-note">Scripture quotations from the Holy Bible, New Living Translation, © Tyndale House Foundation.</p>
+  </section>
+
+  <!-- STUDIES -->
+  <section class="screen" id="screen-studies" hidden>
+    <div class="lt">
+      <div><p class="eyebrow">Together in the Word</p><h1>Study</h1></div>
+      <button class="round-btn fill press" id="addStudy" aria-label="New study"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    </div>
+    <p class="lt-sub">Passages you're working through side by side. Paste one from your Bible app and share what it's saying to you.</p>
+    <div class="list" id="studyList"></div>
+  </section>
+
+  <!-- NOTES -->
+  <section class="screen" id="screen-notes" hidden>
+    <div class="lt">
+      <div><p class="eyebrow">Honest reflections</p><h1>Journal</h1></div>
+      <button class="round-btn fill press" id="addNote" aria-label="New note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    </div>
+    <p class="lt-sub">Keep an entry private, just you and God, or share it when you want your mate to pray with you.</p>
+    <div class="list" id="noteList"></div>
+  </section>
+
+  <!-- MESSAGES -->
+  <section class="screen chat" id="screen-messages" hidden>
+    <div class="chatbar"><span class="me-ava" id="chatAva">?</span><span class="nm" id="chatName">Your mate</span></div>
+    <div class="thread" id="thread"></div>
+    <div class="quick" id="quickChips">
+      <button class="qchip" data-q="Praying for you today 🙏">Praying for you 🙏</button>
+      <button class="qchip" data-q="Proud of you, mate. Keep going 💪">Proud of you 💪</button>
+      <button class="qchip" data-q="How are you really doing today?">How are you really?</button>
+      <button class="qchip" data-q="Struggling a bit today. Could do with prayer.">Struggling today</button>
+    </div>
+    <div class="composer">
+      <textarea id="msgInput" rows="1" placeholder="Message"></textarea>
+      <button class="send-btn press" id="msgSend" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+    </div>
+  </section>
+
+  <!-- TEMPTATIONS -->
+  <section class="screen push" id="screen-temptations" hidden>
+    <div class="backbar"><button class="back" id="tempBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>Home</button>
+      <button class="round-btn fill press" id="addTemp" aria-label="New"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
+    <div class="lt" style="padding-top:0"><div><p class="eyebrow">Honest and private</p><h1>Temptations</h1></div></div>
+    <div class="privacy-note" id="tempPrivacy"></div>
+    <div class="list" id="tempList"></div>
+  </section>
+
+  <!-- RESETS -->
+  <section class="screen push" id="screen-resets" hidden>
+    <div class="backbar"><button class="back" id="resetsBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>Home</button></div>
+    <div class="lt" style="padding-top:0"><div><p class="eyebrow">Just for you</p><h1>What I've learned</h1></div></div>
+    <div class="privacy-note" id="resetsPrivacy"></div>
+    <div class="list" id="resetsList"></div>
+  </section>
+
+  <!-- DETAIL -->
+  <section class="screen push" id="screen-detail" hidden>
+    <div class="backbar"><button class="back" id="detailBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg><span id="backLabel">Back</span></button></div>
+    <div class="detail" id="detailContent"></div>
+  </section>
+
+  </div>
+
+  <nav class="tabbar">
+    <div class="tabbar-in">
+      <button class="tab" data-tab="home" aria-current="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10.5L12 3.5l8.5 7"/><path d="M5.5 9v11h13V9"/><path d="M10 20v-5h4v5"/></svg>Home</button>
+      <button class="tab" data-tab="studies"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-2-1.5-5-2-8-1.5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-14c-3-.5-6 0-8 1.5z"/><path d="M12 6v14"/></svg>Study</button>
+      <button class="tab help" data-tab="help"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.4-9.3-9A5.3 5.3 0 0112 6.6 5.3 5.3 0 0121.3 12C19 16.6 12 21 12 21z"/></svg></span><span class="lbl">Help</span></button>
+      <button class="tab" data-tab="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5L9 20H4v-5z"/><path d="M12.5 6.5l5 5"/></svg>Journal</button>
+      <button class="tab" data-tab="messages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8 8 0 01-11.5 7.2L4 20l1.3-5A8 8 0 1121 11.5z"/></svg>Chat</button>
+    </div>
+  </nav>
+</div>
+
+<!-- ============ HELP ============ -->
+<div class="helpov" id="help" hidden>
+  <canvas class="stars" id="stars"></canvas>
+  <div class="help-top">
+    <span class="eyebrow">You're not alone in this</span>
+    <button class="close-x" id="helpClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="help-mid">
+    <div class="breath"><span class="halo"></span><span class="core"></span><span class="word" id="breathWord">Breathe in</span></div>
+    <p class="help-scripture" id="helpScripture"></p>
+  </div>
+  <div class="help-steps">
+    <div class="hstep"><i>1</i><span>Get up and leave the room</span></div>
+    <div class="hstep"><i>2</i><span>Breathe with the light</span></div>
+    <div class="hstep"><i>3</i><span>Say: "This isn't who I am anymore"</span></div>
+    <div class="hstep"><i>4</i><span>Water, press-ups, or step outside</span></div>
+  </div>
+  <div class="help-bottom">
+    <div class="nowplaying" id="nowPlaying"><span class="eq"><b></b><b></b><b></b></span><span id="trackTitle">Worship</span></div>
+    <button class="hbtn" id="tellBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1.5 3 4 4 4 8v6l-4 4-4-4v-6c0-4 2.5-5 4-8z"/></svg><span id="tellLbl">Ask my mate to pray</span></button>
+    <button class="hbtn primary" id="throughBtn">I'm through it. Thank You, Lord</button>
+  </div>
+  <div class="music-hint" id="musicHint" hidden>Tap anywhere to start the music</div>
+</div>
+
+<!-- ============ SHEET ============ -->
+<div class="scrim" id="scrim" hidden><div class="sheet" id="sheet"></div></div>
+<audio id="worshipAudio" playsinline webkit-playsinline preload="auto"></audio>

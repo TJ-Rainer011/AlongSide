@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F5F2EC">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Alongside">
+<title>Alongside</title>
+<style>html,body{margin:0;height:100%;background:#F5F2EC;font-family:-apple-system,system-ui,sans-serif}@media(prefers-color-scheme:dark){html,body{background:#0D1311;color:#EDF1EE}}#boot{position:fixed;inset:0;display:grid;place-items:center;color:#97A19B;font-size:15px}</style>
+</head>
+<body>
+<div id="boot">Alongside</div>
+<!-- Everything (design + code) lives in app.js, fetched fresh on every open, so updates reach both phones automatically. -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script>(function(){var s=document.createElement("script");s.src="app.js?t="+Date.now();s.onerror=function(){var b=document.getElementById("boot");if(b)b.textContent="Couldn't load. Check your internet and reopen.";};document.body.appendChild(s);})();</script>
+<script>
+try{
+  if('serviceWorker' in navigator){ navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister();});}).catch(function(){}); }
+  if(window.caches&&caches.keys){caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k);});}).catch(function(){});}
+}catch(e){}
+</script>
+</body>
+</html>
