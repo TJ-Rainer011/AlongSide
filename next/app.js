@@ -861,7 +861,7 @@ el("prayChip").onclick=function(){
 };
 
 /* ---------------- help / panic flow ---------------- */
-var helpVerseTimer=null, helpVerseIdx=0, audioCtx=null, padNodes=null, usingPad=false;
+var helpVerseTimer=null, helpVerseIdx=0;
 function openHelp(){
   el("help").hidden=false;
   document.body.style.overflow="hidden";
@@ -870,7 +870,6 @@ function openHelp(){
   helpVerseTimer=setInterval(nextHelpVerse,9000);
   startStars();
   startBreath();
-  trackIndex=Math.floor(Math.random()*TRACKS.length);
   startMusic();
 }
 function closeHelp(){
@@ -923,49 +922,95 @@ function mateNumberSheet(after){
 }
 el("tellBtn").onclick=function(){ sendHelpText(); };
 
-/* music: auto-play a random worship track, streamed straight from the server (reliable on iPhone). Synth pad is the fallback. */
-var trackIndex=0, musicPlaying=false;
-function playIndex(){
-  var a=el("worshipAudio");
-  stopPad();
-  a.src=TRACKS[trackIndex].file;
-  a.loop=true;
-  var t=el("trackTitle"); if(t)t.textContent=TRACKS[trackIndex].title;
-  try{a.load();}catch(e){}
-  var pr=a.play();
-  if(pr&&pr.catch)pr.catch(function(){playPad();});
+/* music: auto-play shuffled worship tracks with no controls.
+   iPhone-safe: tracks are decoded into memory and played through Web Audio (gapless, no streaming stalls),
+   the audio session is set to "playback" so the silent switch doesn't mute it, and the context is unlocked
+   inside the Help tap. Falls back to a plain <audio> element if Web Audio isn't available. */
+var audioCtx=null, musicPlaying=false, trackIndex=0, musicGain=null, curSrc=null, nextTimer=null, musicGen=0;
+var trackBuffers={}, trackBytes={}, trackLoading={};
+var FADE=1.2; // seconds of crossfade between tracks
+function ensureCtx(){
+  try{ if(navigator.audioSession) navigator.audioSession.type="playback"; }catch(e){}
+  if(!audioCtx){
+    var AC=window.AudioContext||window.webkitAudioContext; if(!AC) return null;
+    audioCtx=new AC();
+    audioCtx.onstatechange=function(){ if(musicPlaying&&audioCtx.state!=="running"&&!document.hidden) audioCtx.resume(); };
+  }
+  if(audioCtx.state!=="running"){ try{audioCtx.resume();}catch(e){} }
+  // play one silent sample inside the user gesture — this is what fully unlocks audio on iOS
+  try{ var b=audioCtx.createBuffer(1,1,22050),z=audioCtx.createBufferSource(); z.buffer=b; z.connect(audioCtx.destination); z.start(0); }catch(e){}
+  return audioCtx;
 }
-function startMusic(){musicPlaying=true;playIndex();}
+function fetchTrack(i){
+  var f=TRACKS[i].file;
+  if(trackBytes[f]||trackBuffers[f]) return Promise.resolve();
+  if(trackLoading[f]) return trackLoading[f];
+  trackLoading[f]=fetch(f).then(function(r){ if(!r.ok) throw 0; return r.arrayBuffer(); })
+    .then(function(ab){ trackBytes[f]=ab; }).catch(function(){ delete trackLoading[f]; throw 0; });
+  return trackLoading[f];
+}
+function getBuffer(i){
+  var f=TRACKS[i].file;
+  if(trackBuffers[f]) return Promise.resolve(trackBuffers[f]);
+  return fetchTrack(i).then(function(){
+    var ab=trackBytes[f]; delete trackBytes[f];
+    return new Promise(function(res,rej){ audioCtx.decodeAudioData(ab,res,rej); });
+  }).then(function(buf){ trackBuffers[f]=buf; return buf; });
+}
+function pickNext(){
+  if(TRACKS.length<2) return 0;
+  var n; do{ n=Math.floor(Math.random()*TRACKS.length); }while(n===trackIndex); return n;
+}
+function setTitle(){ var t=el("trackTitle"); if(t) t.textContent=TRACKS[trackIndex].title; }
+function playBufferTrack(gen){
+  getBuffer(trackIndex).then(function(buf){
+    if(gen!==musicGen||!musicPlaying) return;
+    var now=audioCtx.currentTime;
+    var src=audioCtx.createBufferSource(), g=audioCtx.createGain();
+    src.buffer=buf; src.connect(g); g.connect(musicGain);
+    g.gain.setValueAtTime(0,now); g.gain.linearRampToValueAtTime(1,now+FADE);
+    var endAt=now+buf.duration;
+    g.gain.setValueAtTime(1,endAt-FADE); g.gain.linearRampToValueAtTime(0,endAt);
+    src.start(now); curSrc={src:src,g:g};
+    setTitle();
+    var upcoming=pickNext(); getBuffer(upcoming).catch(function(){});
+    clearTimeout(nextTimer);
+    nextTimer=setTimeout(function(){
+      if(gen!==musicGen||!musicPlaying) return;
+      trackIndex=upcoming; playBufferTrack(gen);
+    },Math.max(1000,(buf.duration-FADE)*1000));
+  }).catch(function(){ if(gen===musicGen&&musicPlaying) playElementFallback(); });
+}
+function playElementFallback(){
+  var a=el("worshipAudio"); if(!a) return;
+  a.setAttribute("playsinline",""); a.loop=false;
+  a.onended=function(){ if(musicPlaying){ trackIndex=pickNext(); a.src=TRACKS[trackIndex].file; setTitle(); a.play().catch(function(){}); } };
+  a.src=TRACKS[trackIndex].file; setTitle();
+  var pr=a.play(); if(pr&&pr.catch) pr.catch(function(){});
+}
+function startMusic(){
+  musicPlaying=true; musicGen++;
+  trackIndex=Math.floor(Math.random()*TRACKS.length);
+  var ctx=ensureCtx();
+  if(!ctx){ playElementFallback(); return; }
+  musicGain=ctx.createGain(); musicGain.gain.value=0.9; musicGain.connect(ctx.destination);
+  playBufferTrack(musicGen);
+}
 function stopMusic(){
-  var a=el("worshipAudio");
-  try{a.pause();}catch(e){}
-  stopPad();musicPlaying=false;
+  musicPlaying=false; musicGen++; clearTimeout(nextTimer);
+  if(audioCtx&&musicGain){
+    var mg=musicGain, t=audioCtx.currentTime;
+    try{ mg.gain.cancelScheduledValues(t); mg.gain.setValueAtTime(mg.gain.value,t); mg.gain.linearRampToValueAtTime(0,t+0.5); }catch(e){}
+    setTimeout(function(){ try{mg.disconnect();}catch(e){} },700);
+  }
+  curSrc=null; musicGain=null;
+  var a=el("worshipAudio"); if(a){ try{a.pause(); a.onended=null;}catch(e){} }
 }
-/* soft ambient pad fallback (so Worship always does something, even before a track is added) */
-function playPad(){
-  try{
-    audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
-    if(audioCtx.state==="suspended")audioCtx.resume();
-    var master=audioCtx.createGain();master.gain.value=0;master.connect(audioCtx.destination);
-    var freqs=[146.83,220.00,293.66,369.99]; // D major pad
-    var oscs=freqs.map(function(f,i){
-      var o=audioCtx.createOscillator();o.type=i%2?"sine":"triangle";o.frequency.value=f;
-      var g=audioCtx.createGain();g.gain.value=.16-i*0.02;
-      var lfo=audioCtx.createOscillator();lfo.frequency.value=0.07+i*0.013;
-      var lg=audioCtx.createGain();lg.gain.value=.04;lfo.connect(lg);lg.connect(g.gain);
-      o.connect(g);g.connect(master);o.start();lfo.start();return[o,lfo];
-    });
-    master.gain.linearRampToValueAtTime(.5,audioCtx.currentTime+2.5);
-    padNodes={master:master,oscs:oscs};usingPad=true;
-  }catch(e){}
-}
-function stopPad(){
-  if(!padNodes)return;
-  try{padNodes.master.gain.linearRampToValueAtTime(0,audioCtx.currentTime+.6);
-    var ref=padNodes;setTimeout(function(){ref.oscs.forEach(function(p){p.forEach(function(o){try{o.stop();}catch(e){}});});},700);
-  }catch(e){}
-  padNodes=null;usingPad=false;
-}
+document.addEventListener("visibilitychange",function(){
+  if(!document.hidden&&musicPlaying&&audioCtx&&audioCtx.state!=="running"){ try{audioCtx.resume();}catch(e){} }
+});
+// quietly download the tracks in the background so Help starts instantly
+setTimeout(function(){ TRACKS.forEach(function(_,i){ fetchTrack(i).catch(function(){}); }); },4000);
 
 /* starfield for help screen */
 var starRAF=null;
