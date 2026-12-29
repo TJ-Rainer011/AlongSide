@@ -497,7 +497,7 @@ function verifyAndUnlock(role,pin){
 }
 function unlockLoaded(){
   setBusy("Alongside","Getting everything ready…");
-  var show=function(){ el("lock").hidden=true; el("app").hidden=false; renderAll(); go("home"); startRealtime(); };
+  var show=function(){ el("lock").hidden=true; el("app").hidden=false; renderAll(); go("home"); startRealtime(); setTimeout(function(){ checkPush(); loadReminders(); },1500); };
   loadAll().then(show).catch(show);
 }
 function onSecret(){
@@ -532,7 +532,7 @@ document.addEventListener("keydown",function(e){
 });
 
 /* ---------------- navigation ---------------- */
-var screens=["home","studies","notes","messages","temptations","detail"];
+var screens=["home","studies","notes","messages","temptations","reminders","detail"];
 var curScreen="home";
 var BACK_LABELS={studies:"Study",notes:"Journal",temptations:"Temptations",home:"Home",messages:"Chat"};
 function go(name){
@@ -543,6 +543,7 @@ function go(name){
   
   var sc=el("screen-"+name); if(sc&&name!=="messages") sc.scrollTop=0;
   if(name==="detail"){ var bl=el("backLabel"); if(bl) bl.textContent=BACK_LABELS[lastList]||"Back"; }
+  if(name==="reminders"){ renderReminders(); loadReminders().then(renderReminders); }
   if(name==="messages"){ renderMessages(); try{ localStorage.setItem("alongside.seen."+curRole,Date.now()); }catch(e){} }
 }
 document.querySelectorAll("[data-home]").forEach(function(b){ b.onclick=function(){ go("home"); }; });
@@ -1161,6 +1162,164 @@ el("msgInput").addEventListener("focus",function(){ setTimeout(function(){ var t
 var lastList="home";
 el("detailBack").onclick=function(){go(lastList);};
 document.querySelectorAll("[data-go]").forEach(function(b){b.onclick=function(){go(b.dataset.go);};});
+
+
+/* ===================== NOTIFICATIONS + REMINDERS ===================== */
+var FN_URL=SB_URL+"/functions/v1/push";
+var reminders=[], pushKey=null, pushState="unknown";   /* unknown | unsupported | needs-install | off | denied | on */
+var DAY_LETTERS=["S","M","T","W","T","F","S"], DAY_NAMES=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+var ICON_BELL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0112 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 004 0"/></svg>';
+function myTz(){ try{ return Intl.DateTimeFormat().resolvedOptions().timeZone||"Europe/London"; }catch(e){ return "Europe/London"; } }
+function isStandalone(){ return window.navigator.standalone===true || (window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches); }
+function isIOS(){ return /iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1); }
+function b64ToBytes(b){ var p="=".repeat((4-b.length%4)%4), s=atob((b+p).replace(/-/g,"+").replace(/_/g,"/")), a=new Uint8Array(s.length); for(var i=0;i<s.length;i++)a[i]=s.charCodeAt(i); return a; }
+function fetchPushKey(){
+  if(pushKey) return Promise.resolve(pushKey);
+  return fetch(FN_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"key"})})
+    .then(function(r){ return r.json(); }).then(function(j){ if(!j.publicKey) throw new Error("no key"); pushKey=j.publicKey; return pushKey; });
+}
+function swReg(){ return navigator.serviceWorker.register("sw.js").then(function(){ return navigator.serviceWorker.ready; }); }
+function checkPush(){
+  if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){
+    pushState=(isIOS()&&!isStandalone())?"needs-install":"unsupported"; return Promise.resolve(pushState);
+  }
+  if(isIOS()&&!isStandalone()){ pushState="needs-install"; return Promise.resolve(pushState); }
+  if(Notification.permission==="denied"){ pushState="denied"; return Promise.resolve(pushState); }
+  return swReg().then(function(reg){ return reg.pushManager.getSubscription(); }).then(function(sub){
+    pushState=(sub&&Notification.permission==="granted")?"on":"off";
+    if(sub&&pushState==="on") saveSub(sub);       /* keep the account's copy fresh */
+    return pushState;
+  }).catch(function(){ pushState="off"; return pushState; });
+}
+function saveSub(sub){
+  var j=sub.toJSON();
+  return sb.from("push_subs").upsert({endpoint:j.endpoint,user_id:myUid,p256dh:j.keys.p256dh,auth:j.keys.auth},{onConflict:"endpoint,user_id"}).then(function(r){ if(r&&r.error)throw r.error; });
+}
+function turnOnPush(){
+  var btn=el("pushOn"); if(btn){ btn.disabled=true; btn.textContent="Turning on…"; }
+  var perm=Notification.requestPermission();            /* must be first, inside the tap */
+  Promise.resolve(perm).then(function(p){
+    if(p!=="granted"){ pushState=(p==="denied")?"denied":"off"; throw new Error("perm"); }
+    return Promise.all([swReg(),fetchPushKey()]);
+  }).then(function(r){
+    var reg=r[0], key=r[1];
+    return reg.pushManager.getSubscription().then(function(old){
+      return old||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToBytes(key)});
+    });
+  }).then(function(sub){ return saveSub(sub); }).then(function(){
+    pushState="on"; ensureDefaults(); toast("Notifications are on 🙌"); renderReminders();
+  }).catch(function(e){
+    if(!(e&&e.message==="perm")) toast("Couldn't turn them on. Try again in a moment");
+    renderReminders();
+  });
+}
+function sendTestPush(){
+  sb.auth.getSession().then(function(r){
+    var tok=r&&r.data&&r.data.session&&r.data.session.access_token;
+    return fetch(FN_URL,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+tok},body:JSON.stringify({type:"test"})});
+  }).then(function(r){ return r.json(); }).then(function(j){
+    toast(j&&j.sent?"Test sent. Lock your phone to see it":"Couldn't send a test yet");
+  }).catch(function(){ toast("Couldn't send a test yet"); });
+}
+
+function loadReminders(){
+  return sb.from("reminders").select("*").order("created_at").then(function(r){ if(r&&!r.error) reminders=r.data||[]; },function(){});
+}
+function remOf(kind){ for(var i=0;i<reminders.length;i++) if(reminders[i].kind===kind) return reminders[i]; return null; }
+function upsertRem(o){
+  o.user_id=myUid; o.tz=myTz();
+  var q=o.id?sb.from("reminders").update(o).eq("id",o.id).select():sb.from("reminders").insert(o).select();
+  return q.then(function(r){ if(r&&r.error)throw r.error; return loadReminders(); }).then(renderReminders)
+    .then(null,function(){ toast("Couldn't save. Check your connection"); });
+}
+function delRem(id){ return sb.from("reminders").delete().eq("id",id).then(function(){ return loadReminders(); }).then(renderReminders,function(){}); }
+function ensureDefaults(){
+  loadReminders().then(function(){
+    var jobs=[];
+    if(!remOf("checkin")) jobs.push(sb.from("reminders").insert({user_id:myUid,kind:"checkin",label:"Daily check-in",at_time:"21:00",tz:myTz(),enabled:true}).then(function(){},function(){}));
+    if(!remOf("milestones")) jobs.push(sb.from("reminders").insert({user_id:myUid,kind:"milestones",label:"Milestones",tz:myTz(),enabled:true}).then(function(){},function(){}));
+    return Promise.all(jobs);
+  }).then(loadReminders).then(renderReminders);
+}
+function daysText(d){
+  d=d||"0123456";
+  if(d.length===7) return "Every day";
+  if(d==="12345") return "Weekdays";
+  if(d==="06"||d==="60") return "Weekends";
+  return d.split("").map(function(c){ return DAY_NAMES[+c]; }).join(", ");
+}
+function fmtClock(t){ return t||"--:--"; }
+
+function renderReminders(){
+  var st=el("notifStatus"); if(!st) return;
+  var card;
+  if(pushState==="on"){
+    card='<div class="notif-card on"><div class="nc-top"><span class="nc-ico">'+ICON_BELL+'</span><div class="grow"><b>Notifications are on</b><p>This phone will get your alerts and reminders.</p></div></div><button class="btn btn-ghost btn-full" id="pushTest">Send me a test</button></div>';
+  } else if(pushState==="needs-install"){
+    card='<div class="notif-card"><div class="nc-top"><span class="nc-ico">'+ICON_BELL+'</span><div class="grow"><b>Open Alongside from your Home Screen</b><p>iPhone only allows notifications for apps on the Home Screen. In Safari tap Share, then Add to Home Screen, then open it from there.</p></div></div></div>';
+  } else if(pushState==="denied"){
+    card='<div class="notif-card"><div class="nc-top"><span class="nc-ico">'+ICON_BELL+'</span><div class="grow"><b>Notifications are blocked</b><p>Turn them on in Settings › Notifications › Alongside, then come back here.</p></div></div></div>';
+  } else if(pushState==="unsupported"){
+    card='<div class="notif-card"><div class="nc-top"><span class="nc-ico">'+ICON_BELL+'</span><div class="grow"><b>Not available on this phone</b><p>Notifications need iOS 16.4 or later. Check Settings › General › Software Update.</p></div></div></div>';
+  } else {
+    card='<div class="notif-card"><div class="nc-top"><span class="nc-ico">'+ICON_BELL+'</span><div class="grow"><b>Turn on notifications</b><p>Get messages, prayer requests and your reminders, even when the app is closed.</p></div></div><button class="btn btn-primary btn-full" id="pushOn">Turn on notifications</button></div>';
+  }
+  st.innerHTML=card;
+  if(el("pushOn")) el("pushOn").onclick=turnOnPush;
+  if(el("pushTest")) el("pushTest").onclick=sendTestPush;
+
+  var ci=remOf("checkin"), ms=remOf("milestones"), mn=mateName();
+  var sw=function(id,on){ return '<button class="switch" role="switch" id="'+id+'" aria-checked="'+(!!on)+'" aria-label="On or off"></button>'; };
+  el("alertGroup").innerHTML=
+    '<div class="al-row"><div class="grow"><b>Messages and prayer</b><span>When '+esc(mn)+' messages you or asks you to pray</span></div><span class="xsmall faint">Always on</span></div>'+
+    '<div class="al-row"><div class="grow"><b>Daily check-in</b><span>A nudge to check in, with today\u2019s verse</span></div>'+
+      '<input type="time" class="al-time" id="ciTime" value="'+esc(ci&&ci.at_time||"21:00")+'" aria-label="Check-in time">'+sw("ciSw",ci?ci.enabled:false)+'</div>'+
+    '<div class="al-row"><div class="grow"><b>Milestones</b><span>When you reach 7 days, 14 days and so on</span></div>'+sw("msSw",ms?ms.enabled:false)+'</div>';
+  el("ciSw").onclick=function(){ var on=this.getAttribute("aria-checked")!=="true"; this.setAttribute("aria-checked",on);
+    upsertRem(ci?{id:ci.id,enabled:on,at_time:el("ciTime").value||"21:00"}:{kind:"checkin",label:"Daily check-in",at_time:el("ciTime").value||"21:00",enabled:on}); };
+  el("ciTime").onchange=function(){ var v=this.value; if(!v)return; upsertRem(ci?{id:ci.id,at_time:v,last_sent_on:null}:{kind:"checkin",label:"Daily check-in",at_time:v,enabled:true}); };
+  el("msSw").onclick=function(){ var on=this.getAttribute("aria-checked")!=="true"; this.setAttribute("aria-checked",on);
+    upsertRem(ms?{id:ms.id,enabled:on}:{kind:"milestones",label:"Milestones",enabled:on}); };
+
+  var list=el("remList"); list.innerHTML="";
+  var mine=reminders.filter(function(r){ return r.kind==="custom"; }).sort(function(a,b){ return (a.at_time||"").localeCompare(b.at_time||""); });
+  if(!mine.length){ list.innerHTML='<p class="small muted" style="padding:2px 4px">None yet. Add your own, like reading your Bible at 3pm.</p>'; }
+  mine.forEach(function(r){
+    var row=document.createElement("div"); row.className="rem"+(r.enabled?"":" off");
+    row.innerHTML='<span class="r-time">'+esc(fmtClock(r.at_time))+'</span><button class="grow" style="text-align:left" data-edit><span class="r-lbl">'+esc(r.label||"Reminder")+'</span><span class="r-days">'+esc(daysText(r.days))+'</span></button>'+sw("rs_"+r.id,r.enabled);
+    row.querySelector("[data-edit]").onclick=function(){ reminderSheet(r); };
+    row.querySelector(".switch").onclick=function(){ var on=this.getAttribute("aria-checked")!=="true"; this.setAttribute("aria-checked",on); upsertRem({id:r.id,enabled:on}); };
+    list.appendChild(row);
+  });
+}
+
+function reminderSheet(r){
+  var ed=!!r; r=r||{label:"",at_time:"15:00",days:"0123456"};
+  var days=(r.days||"0123456");
+  openSheet('<h2>'+(ed?"Edit reminder":"New reminder")+'</h2>'+
+    '<div class="field"><label for="f_rlabel">Remind me to…</label><input id="f_rlabel" value="'+esc(r.label||"")+'" maxlength="80"></div>'+
+    '<div class="field"><label for="f_rtime">Time</label><input type="time" id="f_rtime" value="'+esc(r.at_time||"15:00")+'"></div>'+
+    '<div class="field"><label>Days</label><div class="daypick" id="f_rdays">'+[1,2,3,4,5,6,0].map(function(d){
+      return '<button type="button" data-d="'+d+'" aria-pressed="'+(days.indexOf(String(d))>=0)+'" aria-label="'+DAY_NAMES[d]+'">'+DAY_LETTERS[d]+'</button>'; }).join('')+'</div></div>'+
+    (ed?'<div class="stack"><button class="btn btn-ghost btn-full" id="f_rdel" style="color:var(--red)">Delete reminder</button></div>':'')+
+    '<div class="row"><button id="f_cancel">Cancel</button><button id="f_save">'+(ed?"Save":"Add")+'</button></div>');
+  document.querySelectorAll("#f_rdays button").forEach(function(b){ b.onclick=function(){ b.setAttribute("aria-pressed",b.getAttribute("aria-pressed")!=="true"); }; });
+  el("f_cancel").onclick=closeSheet;
+  if(ed) el("f_rdel").onclick=function(){ closeSheet(); delRem(r.id); };
+  el("f_save").onclick=function(){
+    var label=el("f_rlabel").value.trim(), t=el("f_rtime").value;
+    var d=[].slice.call(document.querySelectorAll('#f_rdays button[aria-pressed="true"]')).map(function(b){ return b.dataset.d; }).sort().join("");
+    if(!label){ el("f_rlabel").focus(); return; }
+    if(!t){ el("f_rtime").focus(); return; }
+    if(!d){ toast("Pick at least one day"); return; }
+    closeSheet();
+    upsertRem(ed?{id:r.id,label:label,at_time:t,days:d,last_sent_on:null}:{kind:"custom",label:label,at_time:t,days:d,enabled:true});
+    if(pushState!=="on") toast("Saved. Turn on notifications to get it");
+  };
+  if(!ed) setTimeout(function(){ try{ el("f_rlabel").focus(); }catch(e){} },350);
+}
+el("bellBtn").onclick=function(){ go("reminders"); checkPush().then(renderReminders); };
+el("addRem").onclick=function(){ reminderSheet(null); };
 
 /* ---------------- render all ---------------- */
 function renderAll(){renderHome();renderStudies();renderNotes();renderMessages();renderTemptations();}

@@ -481,3 +481,30 @@ body.kb .composer{padding-bottom:8px}
 .kind svg{width:20px;height:20px;flex:none;color:var(--ink-3)}
 .kind[aria-pressed="true"]{border-color:var(--gold);background:var(--gold-soft)}
 .kind[aria-pressed="true"] svg{color:var(--gold)}
+
+.h-actions{gap:6px}
+.pillbtn{padding:0 12px}
+.notif-card{background:var(--card);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.notif-card .nc-top{display:flex;gap:12px;align-items:center}
+.notif-card .nc-ico{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--gold-soft);color:var(--gold);flex:none}
+.notif-card .nc-ico svg{width:22px;height:22px}
+.notif-card.on .nc-ico{background:var(--green-soft);color:var(--green)}
+.notif-card b{font-size:16px}
+.notif-card p{font-size:14px;color:var(--ink-2);line-height:1.45}
+.switch{position:relative;width:51px;height:31px;border-radius:16px;background:#39415A;flex:none;transition:background .2s}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 2px 4px rgba(0,0,0,.3)}
+.switch[aria-checked="true"]{background:#5FAE8A}
+.switch[aria-checked="true"]::after{transform:translateX(20px)}
+.al-row{display:flex;align-items:center;gap:12px;padding:13px 16px;position:relative}
+.al-row+.al-row::before{content:"";position:absolute;top:0;left:16px;right:0;height:.5px;background:var(--sep-2)}
+.al-row .grow b{display:block;font-size:16px;font-weight:500}
+.al-row .grow span{display:block;font-size:13px;color:var(--ink-3);margin-top:1px}
+.al-time{background:var(--card-2);border:0;border-radius:9px;padding:6px 8px;color:var(--ink);font-size:15px;font-family:inherit}
+.rem{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:18px;padding:14px 16px;width:100%;text-align:left}
+.rem .r-time{font-family:var(--display);font-size:24px;font-weight:700;color:var(--gold);min-width:74px}
+.rem .r-lbl{display:block;font-size:16px;font-weight:600}
+.rem .r-days{display:block;font-size:13px;color:var(--ink-3);margin-top:2px}
+.rem.off .r-time,.rem.off .r-lbl{opacity:.45}
+.daypick{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.daypick button{height:44px;border-radius:12px;background:var(--card);border:1.5px solid var(--sep-2);font-weight:600;font-size:14px;color:var(--ink)}
+.daypick button[aria-pressed="true"]{background:var(--gold-soft);border-color:var(--gold);color:var(--gold)}

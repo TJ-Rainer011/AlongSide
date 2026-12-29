@@ -32,6 +32,7 @@
     <div class="h-head">
       <div><p class="h-eyebrow" id="todayDate"></p><h1 class="h-title" id="greetName">Hey</h1></div>
       <div class="h-actions">
+        <button class="gearbtn press" id="bellBtn" aria-label="Notifications and reminders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0112 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 004 0"/></svg></button>
         <button class="pillbtn press" id="switchBtn" aria-label="Switch profile"><span id="switchLbl">TJ</span> · switch</button>
         <button class="gearbtn press" id="meBtn" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
       </div>
@@ -102,6 +103,18 @@
     <div class="lt" style="padding-top:0"><div><p class="eyebrow">Honest and private</p><h1>What tempts me</h1></div></div>
     <div class="privacy-note" id="tempPrivacy"></div>
     <div class="list" id="tempList"></div>
+  </section>
+
+  <!-- REMINDERS -->
+  <section class="screen push" id="screen-reminders" hidden>
+    <div class="backbar"><button class="back" data-home><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>Home</button></div>
+    <div class="lt"><div><p class="eyebrow">Stay on track</p><h1>Notifications</h1></div></div>
+    <div id="notifStatus"></div>
+    <p class="group-title">Alerts</p>
+    <div class="group" id="alertGroup"></div>
+    <div class="between" style="margin:6px 4px -6px"><p class="group-title" style="margin:0">My reminders</p></div>
+    <div class="list" id="remList"></div>
+    <button class="btn btn-primary btn-full" id="addRem">Add a reminder</button>
   </section>
 
   <!-- DETAIL -->
