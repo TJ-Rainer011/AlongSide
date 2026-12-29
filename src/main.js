@@ -665,6 +665,30 @@ function openNote(id){
 }
 
 /* ---------------- render: temptations (private) ---------------- */
+/* ---------------- temptation kinds ---------------- */
+var TEMPT_KINDS=[
+  {k:"phone",label:"Something on my phone",icon:'<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>'},
+  {k:"person",label:"Something someone did",icon:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-3.6 3.8-5.5 7-5.5s6 1.9 7 5.5"/>'},
+  {k:"saw",label:"Someone I saw",icon:'<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>'},
+  {k:"other",label:"Something else",icon:'<circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/>'}
+];
+function kindOf(k){ for(var i=0;i<TEMPT_KINDS.length;i++) if(TEMPT_KINDS[i].k===k) return TEMPT_KINDS[i]; return null; }
+/* stored as "[phone] what specifically" in the what field */
+function parseWhat(w){ var m=/^\[(\w+)\]\s*([\s\S]*)$/.exec(w||""); return (m&&kindOf(m[1]))?{kind:m[1],text:m[2]}:{kind:null,text:w||""}; }
+function packWhat(kind,text){ return kind?"["+kind+"] "+text:text; }
+function kindPickerHtml(sel){
+  return '<div class="field"><label>What was it?</label><div class="kinds" id="f_kinds">'+TEMPT_KINDS.map(function(o){
+    return '<button type="button" class="kind" data-k="'+o.k+'" aria-pressed="'+(o.k===sel)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+o.icon+'</svg><span>'+o.label+'</span></button>';
+  }).join('')+'</div></div>';
+}
+function wireKinds(){
+  var sel=null; document.querySelectorAll("#f_kinds .kind").forEach(function(b){
+    if(b.getAttribute("aria-pressed")==="true") sel=b.dataset.k;
+    b.onclick=function(){ document.querySelectorAll("#f_kinds .kind").forEach(function(x){ x.setAttribute("aria-pressed",x===b?"true":"false"); }); el("f_kinds").classList.remove("need"); };
+  });
+  return function(){ var on=document.querySelector('#f_kinds .kind[aria-pressed="true"]'); return on?on.dataset.k:null; };
+}
+
 function renderTemptations(){
   var lock='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="width:15px;height:15px;flex:none"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>';
   el("tempPrivacy").innerHTML=lock+'<span>Only you can see this. '+esc(mateName())+' can\u2019t.</span>';
@@ -672,8 +696,9 @@ function renderTemptations(){
   if(!state.temptations.length){list.innerHTML=emptyState("Nothing here yet","Name what pulls at you. Bringing it into the light is the first blow against it.");return;}
   state.temptations.slice().sort(function(a,b){return b.date-a.date;}).forEach(function(t){
     var b=document.createElement("button");b.className="item";
-    b.innerHTML='<div class="passage" style="font-size:15px">'+esc(t.what)+'</div>'+
-      '<div class="meta"><span class="badge private">'+lock+'Private</span><span class="xsmall faint">'+fmtTime(t.date)+'</span>'+
+    var pw=parseWhat(t.what), kd=kindOf(pw.kind);
+    b.innerHTML='<div class="passage" style="font-size:15px">'+esc(pw.text)+'</div>'+
+      '<div class="meta">'+(kd?'<span class="badge gold">'+esc(kd.label)+'</span>':'<span class="badge private">'+lock+'Private</span>')+'<span class="xsmall faint">'+fmtTime(t.date)+'</span>'+
       '</div>'+
       '<div class="excerpt">'+esc(t.plan||t.prayer||"")+'</div>';
     b.onclick=function(){openTemptation(t.id);};
@@ -684,8 +709,8 @@ function openTemptation(id){
   var t=state.temptations.find(function(x){return x.id===id;});if(!t)return;
   lastList="temptations";
   el("detailContent").innerHTML=
-    '<p class="eyebrow">Private to you</p>'+
-    '<h1 style="font-size:23px;margin:4px 0 18px">'+esc(t.what)+'</h1>'+
+    '<p class="eyebrow">'+(kindOf(parseWhat(t.what).kind)?esc(kindOf(parseWhat(t.what).kind).label)+' · ':'')+fmtTime(t.date)+' · private</p>'+
+    '<h1 style="font-size:23px;margin:4px 0 18px">'+esc(parseWhat(t.what).text)+'</h1>'+
     (t.prayer?'<p class="eyebrow">A prayer against it</p><div class="detail-passage" style="margin-top:6px">'+esc(t.prayer)+'</div>':'')+
     (t.plan?'<p class="eyebrow" style="margin-top:20px">How I\u2019ll guard against it</p><p class="note-body" style="margin-top:6px">'+esc(t.plan)+'</p>':'')+
     '<div class="actions">'+
@@ -699,17 +724,21 @@ function openTemptation(id){
 function temptationSheet(t){
   var ed=!!t; t=t||{};
   openSheet(
-    '<h2>'+(ed?"Edit":"Name a temptation")+'</h2>'+
+    '<h2>'+(ed?"Edit":"Add a temptation")+'</h2>'+
     '<p class="small muted">Honest, and just for you. Naming it is the first step to beating it.</p>'+
-    '<div class="field"><label>What tempts you?</label><textarea id="f_what" placeholder="Be specific — when, where, what pulls at you">'+esc(t.what||"")+'</textarea></div>'+
-    '<div class="field"><label>A prayer against it</label><textarea id="f_prayer" placeholder="Hand it to God in your own words">'+esc(t.prayer||"")+'</textarea></div>'+
-    '<div class="field"><label>How you\u2019ll remove or guard against it</label><textarea id="f_plan" placeholder="A practical step that starves it — a boundary, a habit, who to call">'+esc(t.plan||"")+'</textarea></div>'+
+    kindPickerHtml(parseWhat(t.what).kind)+
+    '<div class="field"><label for="f_what">What specifically tempted you?</label><textarea id="f_what">'+esc(parseWhat(t.what).text)+'</textarea></div>'+
+    '<div class="field"><label>A prayer against it</label><textarea id="f_prayer">'+esc(t.prayer||"")+'</textarea></div>'+
+    '<div class="field"><label>How you\u2019ll remove or guard against it</label><textarea id="f_plan">'+esc(t.plan||"")+'</textarea></div>'+
     '<div class="row" style="margin-top:18px;gap:10px"><button class="btn btn-primary btn-full" id="f_save">'+(ed?"Save":"Add")+'</button><button class="btn btn-ghost" id="f_cancel">Cancel</button></div>'
   );
   el("f_cancel").onclick=closeSheet;
+  var getKind=wireKinds();
   el("f_save").onclick=function(){
-    var what=el("f_what").value.trim();if(!what){el("f_what").focus();return;}
-    var o={what:what,prayer:el("f_prayer").value.trim(),plan:el("f_plan").value.trim()};
+    var what=el("f_what").value.trim(), kind=getKind();
+    if(!kind){ el("f_kinds").classList.add("need"); return; }
+    if(!what){el("f_what").focus();return;}
+    var o={what:packWhat(kind,what),prayer:el("f_prayer").value.trim(),plan:el("f_plan").value.trim()};
     closeSheet();
     var p=ed?Cloud.updTemptation(t.id,o):Cloud.addTemptation(o);
     p.then(loadTemptations).then(function(){renderTemptations();if(ed)openTemptation(t.id);else go("temptations");}).catch(function(){});
@@ -881,14 +910,18 @@ function setDateSheet(which){
 function resetSheet(){
   openSheet('<h2>I slipped</h2>'
     +'<p class="small muted">No shame here. Getting back up is the whole point. “The godly may trip seven times, but they get up again.” Proverbs 24:16. Only you can see this.</p>'
-    +'<div class="field"><label for="f_tempted">What tempted you?</label><textarea id="f_tempted" style="min-height:76px"></textarea></div>'
+    +kindPickerHtml(null)
+    +'<div class="field"><label for="f_tempted">What specifically tempted you?</label><textarea id="f_tempted" style="min-height:76px"></textarea></div>'
     +'<div class="field"><label for="f_improve">How will you guard against it next time? (optional)</label><textarea id="f_improve" style="min-height:76px"></textarea></div>'
     +'<div class="stack"><button class="btn btn-primary btn-full" id="f_save">Save and start again</button>'
     +'<button class="link-btn" id="f_date2" style="align-self:center">It happened at a different time</button></div>');
   el("f_date2").onclick=function(){closeSheet();setDateSheet('me');};
+  var getKind=wireKinds();
   el("f_save").onclick=function(){
-    var t=el("f_tempted").value.trim(),w="",im=el("f_improve").value.trim();
+    var t=el("f_tempted").value.trim(),w="",im=el("f_improve").value.trim(), kind=getKind();
+    if(!kind){ el("f_kinds").classList.add("need"); el("f_kinds").scrollIntoView({block:"center",behavior:"smooth"}); return; }
     if(!t){ el("f_tempted").focus(); el("f_tempted").style.borderColor="var(--amber)"; return; }
+    t=packWhat(kind,t);
     var o={what:t,prayer:w,plan:im};
     state.resets.push({id:uid(),what:t,improve:im,prayer:w,date:Date.now()}); savePriv();
     state.temptations.unshift({id:uid(),what:t,prayer:w,plan:im,date:Date.now()});
@@ -896,7 +929,6 @@ function resetSheet(){
     closeSheet(); setMyCounter(Date.now()); renderTemptations();
     toast("Counter restarted. Keep going 💪");
   };
-  setTimeout(function(){ try{ el("f_tempted").focus(); }catch(e){} },350);
 }
 el("prayChip").onclick=function(){
   sendMsg("🙏 I'm praying for you right now.","me"); buzz();
@@ -1095,6 +1127,7 @@ function suggestionSheet(){
 el("meBtn").onclick=settingsSheet;
 el("switchBtn").onclick=lockApp;
 el("mateCard").onclick=function(){ go("messages"); };
+el("tempTile").onclick=function(){ go("temptations"); };
 el("daysTile").onclick=function(){ if(state.meClean==null) setDateSheet("me"); else go("temptations"); };
 el("slipBtn").onclick=function(){ if(state.meClean==null) setDateSheet("me"); else resetSheet(); };
 el("addTemp").onclick=function(){temptationSheet(null);};

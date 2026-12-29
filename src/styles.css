@@ -472,3 +472,12 @@ body.kb .composer{padding-bottom:8px}
 .t-clock{display:block;font-family:var(--display);font-size:21px;font-weight:600;color:var(--ink);margin-top:6px;font-variant-numeric:tabular-nums;letter-spacing:.01em}
 .t-sub{margin-top:3px;font-size:12.5px}
 .t-clock{font-size:17px;white-space:nowrap}
+
+.t-row3{grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.tile-sm{height:88px;font-size:12.5px;gap:7px}
+.kinds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;border-radius:16px;transition:box-shadow .2s}
+.kinds.need{box-shadow:0 0 0 2px var(--amber)}
+.kind{display:flex;align-items:center;gap:9px;text-align:left;min-height:56px;padding:10px 12px;border-radius:14px;background:var(--card);border:1.5px solid var(--sep-2);font-size:14px;font-weight:600;line-height:1.25;color:var(--ink)}
+.kind svg{width:20px;height:20px;flex:none;color:var(--ink-3)}
+.kind[aria-pressed="true"]{border-color:var(--gold);background:var(--gold-soft)}
+.kind[aria-pressed="true"] svg{color:var(--gold)}
