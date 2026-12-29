@@ -218,11 +218,11 @@ var VERSES=[
 ];
 var HELP_VERSES=VERSES.filter(function(v){return v.now;});
 var TRACKS=[
-  {file:"track4.mp3",title:"God I'm Just Grateful"},
-  {file:"track1.mp3",title:"Track 2"},
-  {file:"track2.mp3",title:"Track 3"},
-  {file:"track3.mp3",title:"Track 4"},
-  {file:"track5.mp3",title:"Track 5"}
+  {file:"song4.mp3",title:"God I'm Just Grateful"},
+  {file:"song1.mp3",title:"Worship"},
+  {file:"song2.mp3",title:"Worship"},
+  {file:"song3.mp3",title:"Worship"},
+  {file:"song5.mp3",title:"Worship"}
 ];
 function verseOfDay(){var d=Math.floor(Date.now()/86400000);return VERSES[d%VERSES.length];}
 
@@ -1032,7 +1032,7 @@ function pickTrack(){ if(TRACKS.length<2)return 0; var n; do{ n=Math.floor(Math.
 function showMusicHint(on){ var h=el("musicHint"); if(h) h.hidden=!on; }
 function setNowPlaying(playing){
   var np=el("nowPlaying"); if(np) np.classList.toggle("playing",!!playing);
-  var t=el("trackTitle"); if(t) t.textContent=(playing&&!/^Track \d/.test(TRACKS[trackIndex].title))?TRACKS[trackIndex].title:(playing?"Worship playing":"Worship");
+  var t=el("trackTitle"); if(t) t.textContent=playing?(TRACKS[trackIndex].title==="Worship"?"Worship playing":TRACKS[trackIndex].title):"Worship";
 }
 function playTrack(){
   var a=audioEl(); if(!a)return;
