@@ -436,7 +436,70 @@ function showPicker(){
   });
   html+='</div>';
   s.innerHTML=html;
-  document.querySelectorAll(".prof").forEach(function(b){ b.onclick=function(){ beginEnterPin(b.dataset.role); }; });
+  document.querySelectorAll(".prof").forEach(function(b){ b.onclick=function(){ var r=b.dataset.role; if(!tryBioUnlock(r)) beginEnterPin(r); }; });
+}
+
+
+/* ---------- Face ID / Touch ID (WebAuthn passkey on this phone) ---------- */
+function bioKey(role){ return "alongside.bio."+(dev?dev.code:"x")+"."+role; }
+function bioId(role){ try{ return localStorage.getItem(bioKey(role)); }catch(e){ return null; } }
+function bioName(){
+  var ua=navigator.userAgent||"";
+  if(/iPhone|iPad|iPod/.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)){
+    return Math.max(screen.width,screen.height)>=812?"Face ID":"Touch ID";
+  }
+  return "fingerprint";
+}
+var bioOk=null;
+function bioAvailable(){
+  if(bioOk!==null) return Promise.resolve(bioOk);
+  if(!window.PublicKeyCredential||!PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable){ bioOk=false; return Promise.resolve(false); }
+  return PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function(v){ bioOk=!!v; return bioOk; },function(){ bioOk=false; return false; });
+}
+function rnd(n){ var a=new Uint8Array(n); crypto.getRandomValues(a); return a; }
+function b64u(buf){ var s="",b=new Uint8Array(buf); for(var i=0;i<b.length;i++)s+=String.fromCharCode(b[i]); return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); }
+function unb64u(t){ t=t.replace(/-/g,"+").replace(/_/g,"/"); while(t.length%4)t+="="; var s=atob(t),a=new Uint8Array(s.length); for(var i=0;i<s.length;i++)a[i]=s.charCodeAt(i); return a; }
+function enrollBio(role){
+  return navigator.credentials.create({publicKey:{
+    challenge:rnd(32),
+    rp:{name:"Alongside"},
+    user:{id:rnd(16),name:"alongside-"+roleName(role).toLowerCase(),displayName:"Alongside · "+roleName(role)},
+    pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],
+    authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required",residentKey:"discouraged"},
+    timeout:60000, attestation:"none"
+  }}).then(function(c){ if(!c)throw new Error("none"); try{ localStorage.setItem(bioKey(role),b64u(c.rawId)); }catch(e){} return true; });
+}
+function removeBio(role){ try{ localStorage.removeItem(bioKey(role)); }catch(e){} }
+/* must be called straight from the profile tap */
+function tryBioUnlock(role){
+  var id=bioId(role); if(!id||!navigator.credentials) return false;
+  var p;
+  try{ p=navigator.credentials.get({publicKey:{challenge:rnd(32),allowCredentials:[{type:"public-key",id:unb64u(id)}],userVerification:"required",timeout:60000}}); }
+  catch(e){ return false; }
+  setBusy(roleName(role),"Use "+bioName()+" to open");
+  p.then(function(a){
+    if(!a) throw new Error("none");
+    setBusy("Alongside","Opening…");
+    return sb.auth.signInWithPassword({email:credEmail(dev.code,role),password:credPwd(dev.code,role)});
+  }).then(function(res){
+    if(!res||res.error||!res.data||!res.data.user){ beginEnterPin(role); el("lockHint").textContent="Couldn't connect. Check your internet"; return; }
+    var u=res.data.user; myUid=u.id; myRole=role; curRole=role;
+    var stored=(u.user_metadata&&u.user_metadata.pin)||null;
+    return afterAuth().then(function(){ if(!stored){ removeBio(role); beginSetPin(role); } else unlockLoaded(); });
+  }).catch(function(){ beginEnterPin(role); el("lockHint").textContent="Enter your passcode instead"; });
+  return true;
+}
+function offerBio(role){
+  if(bioId(role)) return;
+  try{ if(localStorage.getItem(bioKey(role)+".no")) return; }catch(e){}
+  bioAvailable().then(function(ok){
+    if(!ok||curRole!==role) return;
+    var nm=bioName();
+    openSheet('<h2>Open with '+nm+'?</h2><p class="small muted">Skip the passcode on this phone. Your passcode still works if '+nm+' doesn\u2019t.</p>'+
+      '<div class="stack"><button class="btn btn-primary btn-full" id="f_bio">Use '+nm+'</button><button class="btn btn-ghost btn-full" id="f_nobio">Not now</button></div>');
+    el("f_bio").onclick=function(){ enrollBio(role).then(function(){ closeSheet(); toast(nm+" is on 🙌"); },function(){ toast("That didn\u2019t work. Try again from settings"); }); };
+    el("f_nobio").onclick=function(){ try{ localStorage.setItem(bioKey(role)+".no","1"); }catch(e){} closeSheet(); };
+  });
 }
 
 /* ---------- passcode ---------- */
@@ -477,7 +540,7 @@ function storePin(role,pin){
   setBusy("Saving…","");
   var wasChanging=changingPin; changingPin=false;
   sb.auth.updateUser({data:{pin:pin}}).then(function(){ saveDev();
-    if(wasChanging){ el("lock").hidden=true; el("app").hidden=false; toast("Passcode updated"); } else unlockLoaded();
+    if(wasChanging){ el("lock").hidden=true; el("app").hidden=false; toast("Passcode updated"); } else { unlockLoaded(); setTimeout(function(){ offerBio(role); },2200); }
   }).catch(function(){ if(wasChanging){ el("lock").hidden=true; el("app").hidden=false; toast("Couldn't save. Try again"); } else unlockLoaded(); });
 }
 var changingPin=false;
@@ -492,7 +555,7 @@ function verifyAndUnlock(role,pin){
     var u=res.data.user; var stored=(u.user_metadata&&u.user_metadata.pin)||null;
     myUid=u.id; myRole=role; curRole=role;
     if(stored && pin!==stored){ failPin(role,"That's not it — try again"); return; }
-    afterAuth().then(function(){ if(!stored){ beginSetPin(role); } else { unlockLoaded(); } });
+    afterAuth().then(function(){ if(!stored){ beginSetPin(role); } else { unlockLoaded(); setTimeout(function(){ offerBio(role); },2200); } });
   }).catch(function(){ failPin(role,"Couldn't connect — check your internet and try again"); });
 }
 function unlockLoaded(){
@@ -1110,12 +1173,17 @@ function settingsSheet(){
     '<div class="settings-head"><span class="ava'+(curRole==="b"?" b":"")+'" style="width:76px;height:76px;font-size:32px">'+esc(nm[0])+'</span><div class="nm">'+esc(nm)+'</div></div>'+
     '<div class="group">'+
       '<button class="grow-row" id="st_pin">'+gi("#4E5FBF",'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>')+'<span class="gt grow">Change my passcode</span>'+ICON_CHEV+'</button>'+
+      '<div class="al-row" id="st_bio_row" hidden><div class="grow"><b id="st_bio_lbl">Open with Face ID</b><span>On this phone only</span></div><button class="switch" role="switch" id="st_bio" aria-checked="'+(!!bioId(curRole))+'" aria-label="On or off"></button></div>'+
       '<button class="grow-row" id="st_clear">'+gi("#B5792C",'<path d="M4 12a8 8 0 1014-5.3"/><path d="M18 3v4h-4"/>')+'<span class="grow"><span class="gt" style="display:block">Clear my passcode</span><span class="gs" style="display:block">Signs out. Next time this profile is opened, a new passcode is chosen.</span></span>'+ICON_CHEV+'</button>'+
       '<button class="grow-row" id="st_lock">'+gi("#5D6963",'<path d="M16 17l5-5-5-5M21 12H9M12 21H5V3h7"/>')+'<span class="gt grow">Switch profile</span>'+ICON_CHEV+'</button>'+
     '</div>'
   );
   el("st_pin").onclick=function(){ closeSheet(); changingPin=true; el("app").hidden=true; el("lock").hidden=false; beginSetPin(curRole); };
   el("st_clear").onclick=handOverSheet;
+  bioAvailable().then(function(ok){ var row=el("st_bio_row"); if(!row||!ok) return; row.hidden=false; el("st_bio_lbl").textContent="Open with "+bioName();
+    el("st_bio").onclick=function(){ var sw=this, on=sw.getAttribute("aria-checked")!=="true";
+      if(on){ enrollBio(curRole).then(function(){ sw.setAttribute("aria-checked","true"); toast(bioName()+" is on 🙌"); },function(){ toast("That didn\u2019t work. Try again"); }); }
+      else { removeBio(curRole); sw.setAttribute("aria-checked","false"); toast(bioName()+" is off"); } }; });
   el("st_lock").onclick=function(){ closeSheet(); lockApp(); };
 }
 function handOverSheet(){
@@ -1124,7 +1192,7 @@ function handOverSheet(){
   el("f_back").onclick=settingsSheet;
   el("f_go").onclick=function(){
     el("f_go").textContent="Clearing…";
-    sb.auth.updateUser({data:{pin:null}}).then(function(){ closeSheet(); lockApp(); }).catch(function(){ toast("Couldn't reach the server. Try again"); });
+    sb.auth.updateUser({data:{pin:null}}).then(function(){ removeBio(curRole); closeSheet(); lockApp(); }).catch(function(){ toast("Couldn't reach the server. Try again"); });
   };
 }
 
