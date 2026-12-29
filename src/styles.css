@@ -466,3 +466,9 @@ body.kb .composer{padding-bottom:8px}
 .tile-slip{height:60px;border-radius:20px;background:#2A3550;color:#fff;font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px;width:100%}
 .tile-slip svg{width:22px;height:22px}
 .helpov{background:linear-gradient(175deg,#0B1030 0%,#151B3A 45%,#2A2446 75%,#5A3A3C 100%)}
+
+.tile-days,.tile-help{height:184px}
+.t-num small{font-size:16px;font-weight:600;color:var(--ink-3);margin-left:6px;letter-spacing:0}
+.t-clock{display:block;font-family:var(--display);font-size:21px;font-weight:600;color:var(--ink);margin-top:6px;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.t-sub{margin-top:3px;font-size:12.5px}
+.t-clock{font-size:17px;white-space:nowrap}

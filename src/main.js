@@ -564,8 +564,8 @@ function renderHome(){
   var seen=0; try{ seen=+localStorage.getItem("alongside.seen."+curRole)||0; }catch(e){}
   el("mateDot").hidden=!(last&&last.time>seen);
   if(state.meClean==null){
-    el("meDays").textContent="0"; el("meNext").textContent="Tap to set your start date";
-    el("meClock").hidden=true; el("slipLbl").textContent="Start my counter";
+    el("meDays").textContent="0"; el("meUnit").textContent="days"; el("meNext").textContent="Tap to start your counter";
+    el("meClock").textContent="00h 00m 00s"; el("slipLbl").textContent="Start my counter";
     if(clockTimer){clearInterval(clockTimer);clockTimer=null;}
   } else { el("slipLbl").textContent="I slipped"; startClock(); }
 }
@@ -575,11 +575,17 @@ function tickClock(){
   if(state.meClean==null)return;
   var ms=Date.now()-state.meClean; if(ms<0)ms=0;
   var days=Math.floor(ms/86400000), rem=ms%86400000;
-  var hh=Math.floor(rem/3600000), mm=Math.floor((rem%3600000)/60000);
-  el("meDays").textContent=days;
-  var m=nextMilestone(days);
-  el("meNext").textContent="Next goal: "+m.next;
-  var c=el("meClock"); c.hidden=false; c.textContent="+ "+hh+"h "+pad2(mm)+"m";
+  var hh=Math.floor(rem/3600000), mm=Math.floor((rem%3600000)/60000), ss=Math.floor((rem%60000)/1000);
+  el("meDays").textContent=days; el("meUnit").textContent=days===1?"day":"days";
+  el("meClock").textContent=pad2(hh)+"h "+pad2(mm)+"m "+pad2(ss)+"s";
+  var d=new Date(state.meClean), since="";
+  try{
+    var t=d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+    var today=new Date().toDateString(), yd=new Date(Date.now()-86400000).toDateString();
+    since=d.toDateString()===today?"today":d.toDateString()===yd?"yesterday":d.toLocaleDateString("en-GB",{day:"numeric",month:"short"});
+    since="Since "+t+", "+since;
+  }catch(e){}
+  el("meNext").textContent=since;
 }
 function startClock(){
   if(clockTimer){clearInterval(clockTimer);clockTimer=null;}
@@ -858,17 +864,18 @@ function confirmDelete(kind,id){
 
 /* ---------------- reset / rename streaks ---------------- */
 function setDateSheet(which){
-  var cur=which==='me'?state.meClean:state.themClean;
-  var d=cur?new Date(cur):new Date();
-  var val=d.toISOString().slice(0,10), today=new Date().toISOString().slice(0,10);
-  openSheet('<h2>Set start date</h2><p class="small muted">When did this clean stretch begin? Pick the day your counter should count from. You can change it any time.</p>'+
-    '<div class="field"><label>Start date</label><input type="date" id="f_date" value="'+val+'" max="'+today+'"></div>'+
-    '<div class="row" style="margin-top:18px;gap:10px"><button class="btn btn-primary btn-full" id="f_save">Save</button><button class="btn btn-ghost" id="f_cancel">Cancel</button></div>');
+  var cur=state.meClean||Date.now();
+  var loc=function(ts){ var d=new Date(ts); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,16); };
+  openSheet('<h2>When did it start?</h2><p class="small muted">Pick the exact day and time your counter should count from.</p>'+
+    '<div class="field"><label for="f_date">Date and time</label><input type="datetime-local" id="f_date" value="'+loc(cur)+'" max="'+loc(Date.now())+'"></div>'+
+    '<div class="stack"><button class="btn btn-primary btn-full" id="f_now">Start from right now</button></div>'+
+    '<div class="row"><button id="f_cancel">Cancel</button><button id="f_save">Save</button></div>');
   el("f_cancel").onclick=closeSheet;
+  el("f_now").onclick=function(){ closeSheet(); setMyCounter(Date.now()); };
   el("f_save").onclick=function(){
     var v=el("f_date").value; if(!v)return;
-    var ts=new Date(v+"T00:00:00").getTime();
-    closeSheet();setMyCounter(ts);
+    var ts=new Date(v).getTime(); if(isNaN(ts))return; if(ts>Date.now())ts=Date.now();
+    closeSheet(); setMyCounter(ts);
   };
 }
 function resetSheet(){
@@ -877,7 +884,7 @@ function resetSheet(){
     +'<div class="field"><label for="f_tempted">What tempted you?</label><textarea id="f_tempted" style="min-height:76px"></textarea></div>'
     +'<div class="field"><label for="f_improve">How will you guard against it next time? (optional)</label><textarea id="f_improve" style="min-height:76px"></textarea></div>'
     +'<div class="stack"><button class="btn btn-primary btn-full" id="f_save">Save and start again</button>'
-    +'<button class="link-btn" id="f_date2" style="align-self:center">It happened on a different day</button></div>');
+    +'<button class="link-btn" id="f_date2" style="align-self:center">It happened at a different time</button></div>');
   el("f_date2").onclick=function(){closeSheet();setDateSheet('me');};
   el("f_save").onclick=function(){
     var t=el("f_tempted").value.trim(),w="",im=el("f_improve").value.trim();
