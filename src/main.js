@@ -121,7 +121,20 @@ function loadStudies(){return sb.from("studies").select("*").order("created_at",
 function loadNotes(){return sb.from("notes").select("*").order("created_at",{ascending:false}).then(function(res){state.notes=(res.data||[]).map(mapNote);});}
 function loadSuggestions(){return sb.from("suggestions").select("*").order("created_at",{ascending:false}).then(function(res){state.suggestions=(res.data||[]).map(mapSug);});}
 function loadTemptations(){return sb.from("temptations").select("*").order("created_at",{ascending:false}).then(function(res){state.temptations=(res.data||[]).map(mapTemp);});}
-function loadCounter(){return sb.from("counters").select("clean_since").eq("user_id",myUid).maybeSingle().then(function(res){state.meClean=(res.data&&res.data.clean_since)?+new Date(res.data.clean_since):null;});}
+function loadCounter(){
+  return sb.from("counters").select("clean_since,updated_at").eq("user_id",myUid).then(function(res){
+    var row=(res&&res.data&&res.data[0])||null;
+    var cloudTs=(row&&row.clean_since)?+new Date(row.clean_since):null;
+    var cloudAt=(row&&row.updated_at)?+new Date(row.updated_at):0;
+    var loc=loadCounterLocal();
+    if(loc&&loc.ts&&(!loc.synced)&&(loc.at>cloudAt||cloudTs==null)){
+      state.meClean=loc.ts; pushCounter(loc.ts);          /* phone has a newer time the account never got: use it and save it */
+    } else {
+      state.meClean=cloudTs!=null?cloudTs:(loc&&loc.ts)||null;
+      if(state.meClean!=null) saveCounterLocal(state.meClean,cloudTs!=null);
+    }
+  },function(){ var loc=loadCounterLocal(); state.meClean=loc&&loc.ts||null; });
+}
 function loadAll(){
   state=blankState();
   return Promise.all([loadProfiles(),loadMessages(),loadStudies(),loadNotes(),loadSuggestions(),loadTemptations(),loadCounter()]).catch(function(){});
@@ -142,7 +155,17 @@ var Cloud={
   delTemptation:function(id){return sb.from("temptations").delete().eq("id",id);},
   setCounter:function(ts){return sb.from("counters").upsert({user_id:myUid,clean_since:ts?new Date(ts).toISOString():null,updated_at:new Date().toISOString()});}
 };
-function setMyCounter(ts){state.meClean=ts;renderHome();Cloud.setCounter(ts).catch(function(){});}
+/* counter: saved to the account AND on this phone, so it never resets */
+function counterKey(){ return "alongside.counter."+(dev?dev.code:"x")+"."+curRole; }
+function saveCounterLocal(ts,synced){ try{ localStorage.setItem(counterKey(),JSON.stringify({ts:ts,at:Date.now(),synced:!!synced})); }catch(e){} }
+function loadCounterLocal(){ try{ return JSON.parse(localStorage.getItem(counterKey())); }catch(e){ return null; } }
+function pushCounter(ts){
+  return Cloud.setCounter(ts).then(function(r){
+    if(r&&r.error) throw r.error;
+    saveCounterLocal(ts,true);
+  }).then(null,function(){ saveCounterLocal(ts,false); });
+}
+function setMyCounter(ts){ state.meClean=ts; saveCounterLocal(ts,false); renderHome(); pushCounter(ts); }
 
 /* ---- realtime: changes on either phone refresh the other live ---- */
 var rtChannel=null;
