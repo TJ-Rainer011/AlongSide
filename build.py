@@ -10,7 +10,8 @@ css, markup, main = src("styles.css"), src("markup.html"), src("main.js")
 boot = """/* Alongside — built by build.py. Edit src/, not this file. */
 (function(){
   var CSS=%s, MARKUP=%s;
-  document.querySelectorAll("style,link[rel=stylesheet]").forEach(function(n){n.remove();});
+  document.querySelectorAll("style,link[rel=stylesheet]:not(#alongside-fonts)").forEach(function(n){n.remove();});
+  if(!document.getElementById("alongside-fonts")){ var lk=document.createElement("link"); lk.id="alongside-fonts"; lk.rel="stylesheet"; lk.href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"; document.head.appendChild(lk); }
   var st=document.createElement("style"); st.id="alongside-css"; st.textContent=CSS; document.head.appendChild(st);
   document.body.innerHTML=MARKUP;
   var vp=document.querySelector('meta[name=viewport]');

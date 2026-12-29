@@ -28,105 +28,66 @@
   <div class="views">
 
   <!-- HOME -->
-  <section class="screen" id="screen-home">
-    <div class="lt">
-      <div><p class="eyebrow" id="todayDate"></p><h1 id="greetName">Hello</h1></div>
-      <button class="me-ava press" id="meBtn" aria-label="Settings">?</button>
-    </div>
-
-    <div class="hero" id="hero">
-      <div class="hero-top">
-        <span class="lbl" id="meLabel">Your journey</span>
-        <span class="hero-priv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>Only you</span>
-      </div>
-      <div class="hero-main">
-        <div class="ring">
-          <svg viewBox="0 0 124 124"><circle class="trk" cx="62" cy="62" r="54" fill="none" stroke-width="10"/><circle class="prg" id="ringPrg" cx="62" cy="62" r="54" fill="none" stroke-width="10" stroke-dasharray="339.3" stroke-dashoffset="339.3"/></svg>
-          <div class="ctr"><span class="num" id="meDays">0</span><span class="unit" id="meUnit">days</span></div>
-        </div>
-        <div class="hero-info">
-          <div class="state" id="meSub">Standing strong</div>
-          <div class="clock" id="meClock" hidden>00:00:00</div>
-          <span class="next" id="meNext" hidden></span>
-        </div>
-      </div>
-      <div class="hero-actions">
-        <button class="hbtn-soft" id="meReset">Reset</button>
-        <button class="hbtn-soft" id="resetsLink">What I've learned</button>
+  <section class="screen home" id="screen-home">
+    <div class="h-head">
+      <div><p class="h-eyebrow" id="todayDate"></p><h1 class="h-title" id="greetName">Hey</h1></div>
+      <div class="h-actions">
+        <button class="pillbtn press" id="switchBtn" aria-label="Switch profile"><span id="switchLbl">TJ</span> · switch</button>
+        <button class="gearbtn press" id="meBtn" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
       </div>
     </div>
 
-    <button class="helpcta press" id="homeHelp">
-      <span class="hc-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.4-9.3-9A5.3 5.3 0 0112 6.6 5.3 5.3 0 0121.3 12C19 16.6 12 21 12 21z"/></svg></span>
-      <span><b>I need help right now</b><span>Worship, Scripture and your mate, instantly</span></span>
-      <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
+    <div class="t-row2">
+      <button class="tile-days press" id="daysTile">
+        <span class="t-lbl">DAYS FREE <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></span>
+        <span><span class="t-num" id="meDays">0</span><span class="t-sub" id="meNext">Tap “Start my counter”</span><span class="t-clock" id="meClock" hidden></span></span>
+      </button>
+      <button class="tile-help press" id="homeHelp">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.4-9.3-9A5.3 5.3 0 0112 6.6 5.3 5.3 0 0121.3 12C19 16.6 12 21 12 21z"/></svg>
+        <span>I need help now</span>
+      </button>
+    </div>
+
+    <button class="tile-mate press" id="mateCard">
+      <span class="ava b" id="mateAva">J</span>
+      <span class="grow"><span class="m-nm" id="mateName">James</span><span class="m-last" id="mateLast">Say hello</span></span>
+      <span class="m-dot" id="mateDot" hidden></span>
     </button>
 
-    <div class="card verse-card">
-      <span class="mark">&ldquo;</span>
-      <p class="eyebrow">Verse for today</p>
-      <p class="q" id="verseText"></p>
-      <p class="ref" id="verseRef"></p>
+    <div class="t-row3">
+      <button class="tile-sm press" id="prayChip"><svg viewBox="0 0 24 24" fill="none" stroke="#F2C46D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1.5 3 4 4 4 8v6l-4 4-4-4v-6c0-4 2.5-5 4-8z"/></svg><span>Pray</span></button>
+      <button class="tile-sm press" data-go="studies"><svg viewBox="0 0 24 24" fill="none" stroke="#7FC4A4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-2-1.5-5-2-8-1.5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-14c-3-.5-6 0-8 1.5z"/><path d="M12 6v14"/></svg><span>Study</span></button>
+      <button class="tile-sm press" data-go="notes"><svg viewBox="0 0 24 24" fill="none" stroke="#9DB2F2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5L9 20H4v-5z"/></svg><span>Journal</span></button>
     </div>
 
-    <div class="card mate-card">
-      <div class="mate-head">
-        <span class="me-ava" id="mateAva">?</span>
-        <div class="grow"><div class="nm" id="mateName">Your mate</div><div class="sub">Walking this with you</div></div>
-      </div>
-      <div class="tiles">
-        <button class="tile press" id="prayChip"><span class="ti y"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1.5 3 4 4 4 8v6l-4 4-4-4v-6c0-4 2.5-5 4-8z"/><path d="M12 11v10"/></svg></span>I'm praying</button>
-        <button class="tile press" data-go="messages"><span class="ti g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8 8 0 01-11.5 7.2L4 20l1.3-5A8 8 0 1121 11.5z"/></svg></span>Send a word</button>
-        <button class="tile press" data-go="studies"><span class="ti a"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-2-1.5-5-2-8-1.5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-14c-3-.5-6 0-8 1.5z"/><path d="M12 6v14"/></svg></span>Our study</button>
-      </div>
+    <div class="tile-verse">
+      <p class="t-lbl">TODAY'S VERSE</p>
+      <p class="v-q" id="verseText"></p>
+      <p class="v-ref" id="verseRef"></p>
     </div>
 
-    <p class="group-title">Private to you</p>
-    <div class="group">
-      <button class="grow-row" id="tempCard">
-        <span class="gi" style="background:linear-gradient(150deg,#E28A5C,#C0632B)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg></span>
-        <span class="grow"><span class="gt">Biggest temptations</span><span class="gs" style="display:block">Name them, pray, make a plan</span></span>
-        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
-      </button>
-      <button class="grow-row" id="resetsRow">
-        <span class="gi" style="background:linear-gradient(150deg,#5FA684,#2E6A50)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10M12 10c0-4 3-6 7-6 0 4-3 6-7 6zM12 13c0-3-2.5-5-6-5 0 3 2.5 5 6 5z"/></svg></span>
-        <span class="grow"><span class="gt">What I've learned</span><span class="gs" style="display:block">Reflections from each fresh start</span></span>
-        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
-      </button>
-    </div>
-    <p class="foot-note">Scripture quotations from the Holy Bible, New Living Translation, © Tyndale House Foundation.</p>
+    <button class="tile-slip press" id="slipBtn"><svg viewBox="0 0 24 24" fill="none" stroke="#F2C46D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1014-5.3"/><path d="M18 3v4h-4"/></svg><span id="slipLbl">I slipped</span></button>
+    <p class="foot-note">Scripture from the Holy Bible, New Living Translation, © Tyndale House Foundation.</p>
   </section>
 
   <!-- STUDIES -->
-  <section class="screen" id="screen-studies" hidden>
-    <div class="lt">
-      <div><p class="eyebrow">Together in the Word</p><h1>Study</h1></div>
-      <button class="round-btn fill press" id="addStudy" aria-label="New study"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
-    </div>
-    <p class="lt-sub">Passages you're working through side by side. Paste one from your Bible app and share what it's saying to you.</p>
+  <section class="screen push" id="screen-studies" hidden>
+    <div class="backbar"><button class="back" data-home><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>Home</button><button class="round-btn fill press" id="addStudy" aria-label="New study"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
+    <div class="lt"><div><p class="eyebrow">Together in the Word</p><h1>Study</h1></div></div>
     <div class="list" id="studyList"></div>
   </section>
 
   <!-- NOTES -->
-  <section class="screen" id="screen-notes" hidden>
-    <div class="lt">
-      <div><p class="eyebrow">Honest reflections</p><h1>Journal</h1></div>
-      <button class="round-btn fill press" id="addNote" aria-label="New note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
-    </div>
-    <p class="lt-sub">Keep an entry private, just you and God, or share it when you want your mate to pray with you.</p>
+  <section class="screen push" id="screen-notes" hidden>
+    <div class="backbar"><button class="back" data-home><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>Home</button><button class="round-btn fill press" id="addNote" aria-label="New entry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
+    <div class="lt"><div><p class="eyebrow">Private or shared</p><h1>Journal</h1></div></div>
     <div class="list" id="noteList"></div>
   </section>
 
   <!-- MESSAGES -->
   <section class="screen chat" id="screen-messages" hidden>
-    <div class="chatbar"><span class="me-ava" id="chatAva">?</span><span class="nm" id="chatName">Your mate</span></div>
+    <div class="chatbar"><button class="back chat-back" data-home><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button><span class="ava b" id="chatAva">J</span><span class="nm" id="chatName">James</span></div>
     <div class="thread" id="thread"></div>
-    <div class="quick" id="quickChips">
-      <button class="qchip" data-q="Praying for you today 🙏">Praying for you 🙏</button>
-      <button class="qchip" data-q="Proud of you, mate. Keep going 💪">Proud of you 💪</button>
-      <button class="qchip" data-q="How are you really doing today?">How are you really?</button>
-      <button class="qchip" data-q="Struggling a bit today. Could do with prayer.">Struggling today</button>
-    </div>
     <div class="composer">
       <textarea id="msgInput" rows="1" placeholder="Message"></textarea>
       <button class="send-btn press" id="msgSend" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
@@ -137,17 +98,9 @@
   <section class="screen push" id="screen-temptations" hidden>
     <div class="backbar"><button class="back" id="tempBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>Home</button>
       <button class="round-btn fill press" id="addTemp" aria-label="New"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
-    <div class="lt" style="padding-top:0"><div><p class="eyebrow">Honest and private</p><h1>Temptations</h1></div></div>
+    <div class="lt" style="padding-top:0"><div><p class="eyebrow">Honest and private</p><h1>What tempts me</h1></div></div>
     <div class="privacy-note" id="tempPrivacy"></div>
     <div class="list" id="tempList"></div>
-  </section>
-
-  <!-- RESETS -->
-  <section class="screen push" id="screen-resets" hidden>
-    <div class="backbar"><button class="back" id="resetsBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>Home</button></div>
-    <div class="lt" style="padding-top:0"><div><p class="eyebrow">Just for you</p><h1>What I've learned</h1></div></div>
-    <div class="privacy-note" id="resetsPrivacy"></div>
-    <div class="list" id="resetsList"></div>
   </section>
 
   <!-- DETAIL -->
@@ -158,15 +111,6 @@
 
   </div>
 
-  <nav class="tabbar">
-    <div class="tabbar-in">
-      <button class="tab" data-tab="home" aria-current="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10.5L12 3.5l8.5 7"/><path d="M5.5 9v11h13V9"/><path d="M10 20v-5h4v5"/></svg>Home</button>
-      <button class="tab" data-tab="studies"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-2-1.5-5-2-8-1.5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-14c-3-.5-6 0-8 1.5z"/><path d="M12 6v14"/></svg>Study</button>
-      <button class="tab help" data-tab="help"><span class="pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.4-9.3-9A5.3 5.3 0 0112 6.6 5.3 5.3 0 0121.3 12C19 16.6 12 21 12 21z"/></svg></span><span class="lbl">Help</span></button>
-      <button class="tab" data-tab="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5L9 20H4v-5z"/><path d="M12.5 6.5l5 5"/></svg>Journal</button>
-      <button class="tab" data-tab="messages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8 8 0 01-11.5 7.2L4 20l1.3-5A8 8 0 1121 11.5z"/></svg>Chat</button>
-    </div>
-  </nav>
 </div>
 
 <!-- ============ HELP ============ -->

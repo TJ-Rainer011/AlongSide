@@ -43,9 +43,10 @@ function loadDev(){
 var dev=loadDev();   /* {code, names:{a,b}} */
 var curRole=null;    /* which profile is signed in this session */
 function saveDev(){ try{ if(dev)localStorage.setItem(DKEY,JSON.stringify(dev)); }catch(e){} }
-function roleName(role){ return (dev&&dev.names&&dev.names[role])||""; }
+var NAMES={a:"TJ",b:"James"};   /* only two people ever use Alongside */
+function roleName(role){ return NAMES[role]||""; }
 function otherRole(role){ return role==="a"?"b":"a"; }
-function knownRoles(){ var out=[]; ["a","b"].forEach(function(r){ if(roleName(r))out.push(r); }); return out; }
+function knownRoles(){ return (dev&&dev.code)?["a","b"]:[]; }
 
 /* ---- each person's phone-only bits (reset reflections, mate number) ---- */
 function privKey(role){ return "alongside.priv."+(dev?dev.code:"x")+"."+role; }
@@ -245,61 +246,45 @@ function setBusy(title,hint){ hideLockPanels(); el("lockTitle").textContent=titl
 /* ---------- setup screens ---------- */
 function showSetupChoose(){
   lockMode="choose"; hideLockPanels();
-  el("lockTitle").textContent="Welcome to Alongside";
-  el("lockHint").textContent="You two walk this together. Set up your shared space.";
+  el("lockTitle").textContent="Alongside";
+  el("lockHint").textContent="For TJ and James. Enter your shared secret code. You only do this once on each phone.";
   var s=el("setup"); s.hidden=false;
   s.innerHTML=
-    '<button class="su-opt" id="su_create"><b>Create our space</b><span>Brand new — start it and share a code</span></button>'+
-    '<button class="su-opt" id="su_join"><b>Join a space</b><span>Your mate made one? Enter their code</span></button>'+
-    '<button class="su-opt" id="su_reconnect"><b>Reconnect</b><span>Used it before, or new phone? Enter your code</span></button>';
-  el("su_create").onclick=function(){setupMode="create";showSetupName();};
-  el("su_join").onclick=function(){setupMode="join";showSetupName();};
-  el("su_reconnect").onclick=function(){showSetupReconnect();};
-}
-function showSetupReconnect(){
-  lockMode="reconnect"; hideLockPanels();
-  el("lockTitle").textContent="Reconnect to your space";
-  el("lockHint").textContent="Enter your space code — both profiles come straight back.";
-  var s=el("setup"); s.hidden=false;
-  s.innerHTML=
-    '<div><label>Space code</label><input id="su_rcode" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="e.g. 7K4PQ2" maxlength="6" style="text-transform:uppercase;letter-spacing:4px;font-family:var(--ff-display)"></div>'+
-    '<button class="btn btn-primary btn-full" id="su_rgo">Reconnect</button>'+
-    '<button class="su-back" id="su_back">‹ Back</button>';
-  el("su_back").onclick=showSetupChoose;
+    '<div><label for="su_code">Secret code</label><input id="su_code" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="20" style="text-transform:uppercase;letter-spacing:3px;text-align:center;font-size:20px"></div>'+
+    '<button class="btn btn-primary btn-full" id="su_go">Continue</button>';
   var go=function(){
-    var c=el("su_rcode").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
-    if(c.length<4){el("su_rcode").focus();return;}
-    doReconnect(c);
+    var c=el("su_code").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
+    if(c.length<6){ el("lockHint").textContent="The code needs at least 6 letters or numbers."; el("su_code").focus(); return; }
+    connectCode(c);
   };
-  el("su_rgo").onclick=go;
-  el("su_rcode").addEventListener("keydown",function(e){if(e.key==="Enter")go();});
-  setTimeout(function(){try{el("su_rcode").focus();}catch(e){}},80);
+  el("su_go").onclick=go;
+  el("su_code").addEventListener("keydown",function(e){if(e.key==="Enter")go();});
 }
-function doReconnect(code){
-  setBusy("Reconnecting…","One moment.");
-  dev={code:code,names:{}};
-  var signedRole=null;
+function connectCode(code){
+  setBusy("Connecting…","One moment.");
   sb.auth.signInWithPassword({email:credEmail(code,"a"),password:credPwd(code,"a")}).then(function(res){
-    if(!res.error&&res.data&&res.data.user){ signedRole="a"; return res; }
-    return sb.auth.signInWithPassword({email:credEmail(code,"b"),password:credPwd(code,"b")}).then(function(r2){ if(!r2.error&&r2.data&&r2.data.user)signedRole="b"; return r2; });
-  }).then(function(res){
-    if(res.error||!res.data||!res.data.user)throw new Error("Couldn't find that space — double-check the code.");
-    myUid=res.data.user.id; myRole=signedRole;
-    return sb.from("profiles").select("id,name,pair_id,role");
-  }).then(function(r){
-    var rows=r.data||[]; if(!rows.length)throw new Error("Couldn't find that space — double-check the code.");
-    var mine=rows.filter(function(x){return x.id===myUid;})[0]; myPairId=mine&&mine.pair_id;
-    dev.names={};
-    rows.forEach(function(p){
-      if(myPairId&&p.pair_id!==myPairId)return;
-      var role=p.role||(p.id===myUid?signedRole:otherRole(signedRole));
-      dev.names[role]=p.name||dev.names[role];
-    });
-    if(!dev.names.a&&!dev.names.b)throw new Error("Couldn't read your profiles — try again.");
-    saveDev();
-    return sb.auth.signOut().catch(function(){});
-  }).then(function(){ showPicker(); })
-    .catch(function(e){ setupError(e,"reconnect"); });
+    if(res.error||!res.data||!res.data.user){ askCreate(code); return; }
+    dev={code:code,names:{a:NAMES.a,b:NAMES.b}}; saveDev();
+    return sb.auth.signOut().then(showPicker);
+  }).catch(function(){ setupError(new Error("Couldn't reach the server. Check your internet."),"code"); });
+}
+function askCreate(code){
+  lockMode="create"; hideLockPanels();
+  el("lockTitle").textContent="New code";
+  el("lockHint").textContent="Nothing uses "+code+" yet. Set Alongside up with this code for TJ and James? James then enters the same code on his phone.";
+  var s=el("setup"); s.hidden=false;
+  s.innerHTML='<button class="btn btn-primary btn-full" id="su_make">Set it up</button><button class="su-back" id="su_back">Back</button>';
+  el("su_back").onclick=showSetupChoose;
+  el("su_make").onclick=function(){ createBoth(code); };
+}
+function createBoth(code){
+  setBusy("Setting up…","Making TJ's and James's profiles.");
+  dev={code:code,names:{a:NAMES.a,b:NAMES.b}};
+  setupName=NAMES.a;
+  registerRole("a").then(function(){ setupName=NAMES.b; return registerRole("b"); })
+    .then(function(){ saveDev(); return sb.auth.signOut(); })
+    .then(function(){ myUid=null; myPairId=null; curRole=null; showPicker(); })
+    .catch(function(e){ setupError(e,"code"); });
 }
 function showSetupName(){
   lockMode="name"; hideLockPanels();
@@ -363,7 +348,10 @@ function ensureSignedUp(code,role,name){
 }
 function afterAuth(){
   return sb.from("profiles").select("pair_id,name").eq("id",myUid).maybeSingle().then(function(res){
-    myPairId=res.data&&res.data.pair_id; return !!myPairId;
+    myPairId=res.data&&res.data.pair_id;
+    var want=NAMES[curRole||myRole];
+    if(want&&res.data&&res.data.name!==want){ try{ sb.from("profiles").update({name:want}).eq("id",myUid).then(function(){},function(){}); }catch(e){} }
+    return !!myPairId;
   }).catch(function(){return false;});
 }
 /* sign in as a role and bypass the PIN gate (used by the Monkey master word) */
@@ -382,10 +370,10 @@ function registerRole(role){
   }).then(function(r){ if(r&&r.error)throw r.error; return sb.from("profiles").update({name:setupName}).eq("id",myUid); })
     .then(function(){ return afterAuth(); });
 }
-function doCreateSpace(){
+function doCreateSpace_unused(){
   setBusy("Creating your space…","One moment.");
   dev={code:newCode(),names:{}};
-  registerRole("a").then(function(){ return seedSpace(); })
+  registerRole("a")
     .then(function(){ saveDev(); showShareCode(dev.code); })
     .catch(function(e){ setupError(e,"create"); });
 }
@@ -406,14 +394,14 @@ function setupError(e,which){
   el("lockHint").textContent="";
   var s=el("setup"); s.hidden=false;
   s.innerHTML='<p class="su-note">'+esc(msg)+'</p><button class="btn btn-primary btn-full" id="su_retry">Try again</button>';
-  el("su_retry").onclick=function(){ if(which==="join")showSetupJoinCode(); else if(which==="reconnect")showSetupReconnect(); else showSetupChoose(); };
+  el("su_retry").onclick=showSetupChoose;
 }
 
 /* ---------- who-are-you picker (both profiles, on either phone) ---------- */
 function avatar(name){ return (name&&name.trim()?name.trim()[0]:"?").toUpperCase(); }
 function showPicker(){
   lockMode="pick"; curRole=null; myUid=null; myPairId=null; changingPin=false; hideLockPanels();
-  el("lockTitle").textContent="Who's here?";
+  el("lockTitle").textContent="Who's here?"; el("lockHint").textContent="";
   el("lockHint").textContent="Tap your profile, then enter your passcode.";
   var s=el("setup"); s.hidden=false;
   var same=roleName("a")&&roleName("b")&&roleName("a").trim().toLowerCase()===roleName("b").trim().toLowerCase();
@@ -421,7 +409,7 @@ function showPicker(){
   ["a","b"].forEach(function(role){
     var nm=roleName(role); if(!nm)return;
     html+='<button class="prof '+role+'" data-role="'+role+'"><span class="pa">'+esc(avatar(nm))+'</span><span class="pn">'+esc(nm)+'</span>'+
-      (same?'<span class="ps">'+(role==="a"?"Created the space":"Joined with the code")+'</span>':'')+'</button>';
+      '</button>';
   });
   html+='</div>';
   s.innerHTML=html;
@@ -521,22 +509,20 @@ document.addEventListener("keydown",function(e){
 });
 
 /* ---------------- navigation ---------------- */
-var screens=["home","studies","notes","messages","temptations","resets","detail"];
+var screens=["home","studies","notes","messages","temptations","detail"];
 var curScreen="home";
-var BACK_LABELS={studies:"Study",notes:"Journal",temptations:"Temptations",resets:"Learned",home:"Home",messages:"Chat"};
+var BACK_LABELS={studies:"Study",notes:"Journal",temptations:"Temptations",home:"Home",messages:"Chat"};
 function go(name){
   if(name==="help"){openHelp();return;}
   curScreen=name;
   screens.forEach(function(s){var n=el("screen-"+s);if(n)n.hidden=(s!==name);});
   var tabName=({temptations:"home",resets:"home",detail:lastList==="temptations"||lastList==="resets"?"home":lastList})[name]||name;
-  document.querySelectorAll(".tab").forEach(function(t){ t.setAttribute("aria-current", t.dataset.tab===tabName?"true":"false"); });
+  
   var sc=el("screen-"+name); if(sc&&name!=="messages") sc.scrollTop=0;
   if(name==="detail"){ var bl=el("backLabel"); if(bl) bl.textContent=BACK_LABELS[lastList]||"Back"; }
-  if(name==="messages"){ renderMessages(); }
+  if(name==="messages"){ renderMessages(); try{ localStorage.setItem("alongside.seen."+curRole,Date.now()); }catch(e){} }
 }
-document.querySelectorAll(".tab").forEach(function(t){
-  t.addEventListener("click",function(){ if(t.dataset.tab===curScreen){ var sc=el("screen-"+curScreen); if(sc) sc.scrollTo({top:0,behavior:"smooth"}); return; } go(t.dataset.tab);});
-});
+document.querySelectorAll("[data-home]").forEach(function(b){ b.onclick=function(){ go("home"); }; });
 
 /* ---------------- iPhone shell: real height, keyboard, toasts ---------------- */
 function fitViewport(){
@@ -560,53 +546,40 @@ function buzz(){ try{ if(navigator.vibrate) navigator.vibrate(12); }catch(e){} }
 /* ---------------- render: home ---------------- */
 var MILESTONES=[1,3,7,14,21,30,40,60,90,120,180,270,365,500,730,1000];
 function nextMilestone(d){ for(var i=0;i<MILESTONES.length;i++){ if(MILESTONES[i]>d) return {prev:i?MILESTONES[i-1]:0,next:MILESTONES[i]}; } var y=Math.floor(d/365)+1; return {prev:(y-1)*365,next:y*365}; }
-function mateName(){ return (state.themName&&state.themName!=="Your mate")?state.themName:(roleName(otherRole(curRole||"a"))||"Your mate"); }
+function mateName(){ return NAMES[otherRole(curRole||"a")]; }
+function myName(){ return NAMES[curRole||"a"]; }
 function renderHome(){
   var h=new Date().getHours();
-  var greet=h<5?"Still up":h<12?"Good morning":h<18?"Good afternoon":"Good evening";
-  var nm=(state.meName&&state.meName!=="You")?state.meName:"friend";
-  el("greetName").textContent=greet+", "+nm;
-  try{ el("todayDate").textContent=new Date().toLocaleDateString([],{weekday:"long",day:"numeric",month:"long"}); }catch(e){}
-  var me=el("meBtn"); me.textContent=avatar(nm); me.className="me-ava press"+(curRole==="b"?" b":"");
-  var v=verseOfDay();
-  el("verseText").textContent=v.t;
-  el("verseRef").textContent=v.r+" · NLT";
+  var part=h<5?"night":h<12?"morning":h<18?"afternoon":"evening";
+  try{ el("todayDate").textContent=new Date().toLocaleDateString("en-GB",{weekday:"long"})+" "+part; }catch(e){}
+  el("greetName").textContent="Hey "+myName();
+  el("switchLbl").textContent=myName();
+  var v=verseOfDay(); el("verseText").textContent="“"+v.t+"”"; el("verseRef").textContent=v.r;
   var mn=mateName();
-  el("mateName").textContent=mn; var ma=el("mateAva"); ma.textContent=avatar(mn); ma.className="me-ava"+(curRole==="b"?"":" b");
-  el("chatName").textContent=mn; var ca=el("chatAva"); ca.textContent=avatar(mn); ca.className="me-ava"+(curRole==="b"?"":" b");
-  el("prayChip").lastChild.textContent="Pray for "+(mn==="Your mate"?"them":mn);
-  el("meLabel").textContent="Your journey";
-  var hero=el("hero");
+  ["mateName","chatName"].forEach(function(id){ el(id).textContent=mn; });
+  if(!tellSent) el("tellLbl").textContent="Ask "+mn+" to pray";
+  ["mateAva","chatAva"].forEach(function(id){ var a=el(id); a.textContent=mn[0]; a.className="ava"+(curRole==="a"?" b":""); });
+  var last=null; for(var i=state.messages.length-1;i>=0;i--){ if(state.messages[i].from==="them"||state.messages[i].from==="pray"){ last=state.messages[i]; break; } }
+  el("mateLast").textContent=last?(last.from==="pray"?last.text:"“"+last.text+"”"):"Send "+mn+" a message";
+  var seen=0; try{ seen=+localStorage.getItem("alongside.seen."+curRole)||0; }catch(e){}
+  el("mateDot").hidden=!(last&&last.time>seen);
   if(state.meClean==null){
-    hero.classList.add("empty");
-    el("meDays").textContent="0"; el("meUnit").textContent="days";
-    el("meClock").hidden=true; el("meNext").hidden=true;
-    el("meSub").textContent="Start your counter";
-    el("meReset").textContent="Set start date";
-    el("ringPrg").style.strokeDashoffset="339.3";
+    el("meDays").textContent="0"; el("meNext").textContent="Tap to set your start date";
+    el("meClock").hidden=true; el("slipLbl").textContent="Start my counter";
     if(clockTimer){clearInterval(clockTimer);clockTimer=null;}
-  } else {
-    hero.classList.remove("empty");
-    el("meReset").textContent="Reset";
-    startClock();
-  }
+  } else { el("slipLbl").textContent="I slipped"; startClock(); }
 }
-var clockTimer=null;
+var clockTimer=null, tellSent=false;
 function pad2(n){return (n<10?"0":"")+n;}
 function tickClock(){
   if(state.meClean==null)return;
   var ms=Date.now()-state.meClean; if(ms<0)ms=0;
   var days=Math.floor(ms/86400000), rem=ms%86400000;
-  var hh=Math.floor(rem/3600000), mm=Math.floor((rem%3600000)/60000), ss=Math.floor((rem%60000)/1000);
+  var hh=Math.floor(rem/3600000), mm=Math.floor((rem%3600000)/60000);
   el("meDays").textContent=days;
-  el("meUnit").textContent=days===1?"day":"days";
-  var clk=el("meClock"); clk.hidden=false;
-  clk.textContent=hh+"h "+pad2(mm)+"m "+pad2(ss)+"s";
-  var m=nextMilestone(days), frac=Math.min(1,((ms/86400000)-m.prev)/(m.next-m.prev));
-  el("ringPrg").style.strokeDashoffset=(339.3*(1-Math.max(.02,frac))).toFixed(1);
-  var nx=el("meNext"); nx.hidden=false; var left=m.next-days;
-  nx.textContent=left===1?"Next: "+m.next+" days, tomorrow":"Next: "+m.next+" days, "+left+" to go";
-  el("meSub").textContent=days===0?"A fresh start":days<7?"Standing strong":days<30?"Building momentum":"Walking in freedom";
+  var m=nextMilestone(days);
+  el("meNext").textContent="Next goal: "+m.next;
+  var c=el("meClock"); c.hidden=false; c.textContent="+ "+hh+"h "+pad2(mm)+"m";
 }
 function startClock(){
   if(clockTimer){clearInterval(clockTimer);clockTimer=null;}
@@ -688,14 +661,14 @@ function openNote(id){
 /* ---------------- render: temptations (private) ---------------- */
 function renderTemptations(){
   var lock='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="width:15px;height:15px;flex:none"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>';
-  el("tempPrivacy").innerHTML=lock+'<span>Private to you — '+esc(state.themName)+' can\u2019t see this.</span>';
+  el("tempPrivacy").innerHTML=lock+'<span>Only you can see this. '+esc(mateName())+' can\u2019t.</span>';
   var list=el("tempList");list.innerHTML="";
   if(!state.temptations.length){list.innerHTML=emptyState("Nothing here yet","Name what pulls at you. Bringing it into the light is the first blow against it.");return;}
   state.temptations.slice().sort(function(a,b){return b.date-a.date;}).forEach(function(t){
     var b=document.createElement("button");b.className="item";
     b.innerHTML='<div class="passage" style="font-size:15px">'+esc(t.what)+'</div>'+
-      '<div class="meta"><span class="badge private">'+lock+'Private</span>'+
-      (t.example?'<span class="badge private">example</span>':'')+'</div>'+
+      '<div class="meta"><span class="badge private">'+lock+'Private</span><span class="xsmall faint">'+fmtTime(t.date)+'</span>'+
+      '</div>'+
       '<div class="excerpt">'+esc(t.plan||t.prayer||"")+'</div>';
     b.onclick=function(){openTemptation(t.id);};
     list.appendChild(b);
@@ -745,20 +718,7 @@ function confirmDeleteTemp(id){
 }
 
 /* ---------------- render: reflections / resets (private) ---------------- */
-function renderResets(){
-  var lock='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="width:15px;height:15px;flex:none"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>';
-  el("resetsPrivacy").innerHTML=lock+'<span>Private to you — '+esc(state.themName)+' can\u2019t see this.</span>';
-  var list=el("resetsList");list.innerHTML="";
-  if(!state.resets.length){list.innerHTML=emptyState("Nothing here yet","When you start again, what you write is saved here — your pattern, and how you're growing.");return;}
-  state.resets.slice().sort(function(a,b){return b.date-a.date;}).forEach(function(t){
-    var b=document.createElement("button");b.className="item";
-    b.innerHTML='<div class="passage" style="font-size:15px">'+esc(t.what||"A fresh start")+'</div>'+
-      '<div class="meta"><span class="xsmall faint">'+fmtTime(t.date)+'</span></div>'+
-      (t.improve?'<div class="excerpt">'+esc(t.improve)+'</div>':'');
-    b.onclick=function(){openReset(t.id);};
-    list.appendChild(b);
-  });
-}
+function renderResets(){}
 function openReset(id){
   var t=state.resets.find(function(x){return x.id===id;});if(!t)return;
   lastList="resets";
@@ -912,25 +872,25 @@ function setDateSheet(which){
   };
 }
 function resetSheet(){
-  openSheet('<h2>Starting again</h2>'
-    +'<p class="small muted">No shame here — getting back up is the whole point. “The godly may trip seven times, but they get up again.” (Proverbs 24:16, NLT) This note is just for you — it helps you spot the pattern and pray into it.</p>'
-    +'<div class="field"><label>What led to it?</label><textarea id="f_what" placeholder="The moment, the trigger, how you were feeling"></textarea></div>'
-    +'<div class="field"><label>How can I guard against it next time?</label><textarea id="f_improve" placeholder="One practical step"></textarea></div>'
-    +'<div class="field"><label>A prayer to pray</label><textarea id="f_prayer" placeholder="Hand it to God in your own words"></textarea></div>'
+  openSheet('<h2>I slipped</h2>'
+    +'<p class="small muted">No shame here. Getting back up is the whole point. “The godly may trip seven times, but they get up again.” Proverbs 24:16. Only you can see this.</p>'
+    +'<div class="field"><label for="f_tempted">What tempted you?</label><textarea id="f_tempted" style="min-height:76px"></textarea></div>'
+    +'<div class="field"><label for="f_improve">How will you guard against it next time? (optional)</label><textarea id="f_improve" style="min-height:76px"></textarea></div>'
     +'<div class="stack"><button class="btn btn-primary btn-full" id="f_save">Save and start again</button>'
-    +'<button class="btn btn-ghost btn-full" id="f_skip">Just reset, no note</button>'
-    +'<button class="link-btn" id="f_date2" style="align-self:center">Set a specific date instead</button></div>');
+    +'<button class="link-btn" id="f_date2" style="align-self:center">It happened on a different day</button></div>');
   el("f_date2").onclick=function(){closeSheet();setDateSheet('me');};
-  el("f_skip").onclick=function(){closeSheet();setMyCounter(Date.now());};
   el("f_save").onclick=function(){
-    var w=el("f_what").value.trim(),im=el("f_improve").value.trim(),pr=el("f_prayer").value.trim();
-    if(w||im||pr){state.resets.push({id:uid(),what:w,improve:im,prayer:pr,date:Date.now()});savePriv();}
-    closeSheet();setMyCounter(Date.now());renderResets();
+    var t=el("f_tempted").value.trim(),w="",im=el("f_improve").value.trim();
+    if(!t){ el("f_tempted").focus(); el("f_tempted").style.borderColor="var(--amber)"; return; }
+    var o={what:t,prayer:w,plan:im};
+    state.resets.push({id:uid(),what:t,improve:im,prayer:w,date:Date.now()}); savePriv();
+    state.temptations.unshift({id:uid(),what:t,prayer:w,plan:im,date:Date.now()});
+    Cloud.addTemptation(o).then(loadTemptations).then(renderTemptations).catch(function(){});
+    closeSheet(); setMyCounter(Date.now()); renderTemptations();
+    toast("Counter restarted. Keep going 💪");
   };
+  setTimeout(function(){ try{ el("f_tempted").focus(); }catch(e){} },350);
 }
-el("meReset").onclick=function(){
-  if(state.meClean==null)setDateSheet('me'); else resetSheet();
-};
 el("prayChip").onclick=function(){
   sendMsg("🙏 I'm praying for you right now.","me"); buzz();
   toast("🙏 "+mateName()+" will see you're praying");
@@ -972,12 +932,11 @@ el("throughBtn").onclick=function(){
   sendMsg("🙏 Reached for help and came through it. Thank you for being in my corner.","me");
   closeHelp(); go("home"); toast("Well done. God is faithful 🙏");
 };
-var tellSent=false;
 el("tellBtn").onclick=function(){
   if(tellSent)return; tellSent=true; buzz();
-  sendMsg((state.meName||"Your mate")+" needs prayer right now 🙏","pray");
+  sendMsg(myName()+" needs prayer right now 🙏","pray");
   el("tellLbl").textContent=mateName()+" has been asked to pray 🙏";
-  setTimeout(function(){ tellSent=false; el("tellLbl").textContent="Ask my mate to pray"; },6000);
+  setTimeout(function(){ tellSent=false; el("tellLbl").textContent="Ask "+mateName()+" to pray"; },6000);
 };
 /* the overlay never scrolls or drags around */
 el("help").addEventListener("touchmove",function(e){ e.preventDefault(); },{passive:false});
@@ -1071,9 +1030,9 @@ function stopStars(){if(starRAF)cancelAnimationFrame(starRAF);starRAF=null;}
 var THEME_KEY="alongside.theme";
 function applyTheme(){
   var pref="auto"; try{ pref=localStorage.getItem(THEME_KEY)||"auto"; }catch(e){}
-  var dark=pref==="dark"||(pref==="auto"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme:dark)").matches);
+  var dark=true;
   document.documentElement.classList.toggle("dark",dark);
-  var m=document.querySelector('meta[name="theme-color"]'); if(m) m.setAttribute("content",dark?"#0D1311":"#F5F2EC");
+  var m=document.querySelector('meta[name="theme-color"]'); if(m) m.setAttribute("content","#0D1220");
   return pref;
 }
 applyTheme();
@@ -1083,52 +1042,21 @@ try{ window.matchMedia("(prefers-color-scheme:dark)").addEventListener("change",
 var ICON_CHEV='<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>';
 function gi(bg,path){ return '<span class="gi" style="background:'+bg+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'+path+'</svg></span>'; }
 function settingsSheet(){
-  var nm=state.meName||"You", pref=applyTheme();
+  var nm=myName();
   openSheet(
-    '<div class="settings-head"><span class="me-ava'+(curRole==="b"?" b":"")+'">'+esc(avatar(nm))+'</span><div class="nm">'+esc(nm)+'</div>'+
-      '<div class="xsmall faint">Space code <b style="letter-spacing:2px;color:var(--ink-2)">'+esc(dev&&dev.code||"")+'</b></div></div>'+
-    '<p class="group-title" style="margin:0 4px 8px">Your profile</p>'+
+    '<div class="settings-head"><span class="ava'+(curRole==="b"?" b":"")+'" style="width:76px;height:76px;font-size:32px">'+esc(nm[0])+'</span><div class="nm">'+esc(nm)+'</div></div>'+
     '<div class="group">'+
-      '<button class="grow-row" id="st_name">'+gi("linear-gradient(150deg,#5FA684,#2E6A50)",'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>')+'<span class="gt grow">Change my name</span><span class="val">'+esc(nm)+'</span>'+ICON_CHEV+'</button>'+
-      '<button class="grow-row" id="st_pin">'+gi("linear-gradient(150deg,#7C8CE0,#4E5FBF)",'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>')+'<span class="gt grow">Change my passcode</span>'+ICON_CHEV+'</button>'+
-      '<button class="grow-row" id="st_clear">'+gi("linear-gradient(150deg,#E2B062,#B5792C)",'<path d="M4 12a8 8 0 1014-5.3"/><path d="M18 3v4h-4"/>')+'<span class="grow"><span class="gt" style="display:block">Hand this profile over</span><span class="gs" style="display:block">Clears the passcode so the owner picks their own next time</span></span>'+ICON_CHEV+'</button>'+
-    '</div>'+
-    '<p class="group-title" style="margin:22px 4px 8px">Appearance</p>'+
-    '<div class="seg" id="st_theme"><button data-v="auto" aria-pressed="'+(pref==="auto")+'">Automatic</button><button data-v="light" aria-pressed="'+(pref==="light")+'">Light</button><button data-v="dark" aria-pressed="'+(pref==="dark")+'">Dark</button></div>'+
-    '<p class="group-title" style="margin:22px 4px 8px">More</p>'+
-    '<div class="group">'+
-      '<button class="grow-row" id="st_share">'+gi("linear-gradient(150deg,#4FB0C6,#2B7F96)",'<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v7h14v-7"/>')+'<span class="gt grow">Share the space code</span>'+ICON_CHEV+'</button>'+
-      '<button class="grow-row" id="st_sugg">'+gi("linear-gradient(150deg,#E28A5C,#C0632B)",'<path d="M9 18h6M10 21h4M12 3a6 6 0 00-4 10.5c.7.7 1 1.3 1 2.5h6c0-1.2.3-1.8 1-2.5A6 6 0 0012 3z"/>')+'<span class="gt grow">Suggest an idea</span>'+ICON_CHEV+'</button>'+
-      '<button class="grow-row" id="st_lock">'+gi("linear-gradient(150deg,#8A958F,#5D6963)",'<path d="M16 17l5-5-5-5M21 12H9M12 21H5V3h7"/>')+'<span class="gt grow">Switch profile</span>'+ICON_CHEV+'</button>'+
+      '<button class="grow-row" id="st_pin">'+gi("#4E5FBF",'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>')+'<span class="gt grow">Change my passcode</span>'+ICON_CHEV+'</button>'+
+      '<button class="grow-row" id="st_clear">'+gi("#B5792C",'<path d="M4 12a8 8 0 1014-5.3"/><path d="M18 3v4h-4"/>')+'<span class="grow"><span class="gt" style="display:block">Clear my passcode</span><span class="gs" style="display:block">Signs out. Next time this profile is opened, a new passcode is chosen.</span></span>'+ICON_CHEV+'</button>'+
+      '<button class="grow-row" id="st_lock">'+gi("#5D6963",'<path d="M16 17l5-5-5-5M21 12H9M12 21H5V3h7"/>')+'<span class="gt grow">Switch profile</span>'+ICON_CHEV+'</button>'+
     '</div>'
   );
-  el("st_name").onclick=nameSheet;
   el("st_pin").onclick=function(){ closeSheet(); changingPin=true; el("app").hidden=true; el("lock").hidden=false; beginSetPin(curRole); };
   el("st_clear").onclick=handOverSheet;
-  el("st_share").onclick=function(){ var c=dev&&dev.code||""; var txt="Join me on Alongside. Open the app, tap Join a space and enter: "+c+"\nhttps://tj-rainer011.github.io/AlongSide/";
-    if(navigator.share){ navigator.share({text:txt}).catch(function(){}); } else { try{ navigator.clipboard.writeText(c); toast("Code copied"); }catch(e){ toast("Code: "+c); } } };
-  el("st_sugg").onclick=suggestionSheet;
   el("st_lock").onclick=function(){ closeSheet(); lockApp(); };
-  document.querySelectorAll("#st_theme button").forEach(function(b){ b.onclick=function(){
-    try{ localStorage.setItem(THEME_KEY,b.dataset.v); }catch(e){}
-    applyTheme(); document.querySelectorAll("#st_theme button").forEach(function(x){ x.setAttribute("aria-pressed",x===b?"true":"false"); });
-  }; });
-}
-function nameSheet(){
-  openSheet('<h2>Your name</h2><p class="small muted">This is what shows on the profile picker and to your mate.</p>'+
-    '<div class="field"><label>First name</label><input id="f_name" autocomplete="given-name" value="'+esc(state.meName||"")+'"></div>'+
-    '<div class="row"><button id="f_cancel">Cancel</button><button id="f_save">Save</button></div>');
-  el("f_cancel").onclick=settingsSheet;
-  el("f_save").onclick=function(){
-    var v=el("f_name").value.trim(); if(!v){el("f_name").focus();return;}
-    state.meName=v; dev.names[curRole]=v; saveDev();
-    sb.from("profiles").update({name:v}).eq("id",myUid).then(function(){ return sb.auth.updateUser({data:{name:v}}); }).catch(function(){});
-    renderHome(); closeSheet(); toast("Name updated to "+v);
-  };
-  setTimeout(function(){ try{ var i=el("f_name"); i.focus(); i.select(); }catch(e){} },350);
 }
 function handOverSheet(){
-  openSheet('<h2>Hand this profile over?</h2><p class="small muted">The passcode on <b>'+esc(state.meName||"this profile")+'</b> will be cleared and you\u2019ll be signed out. Next time anyone opens it, they\u2019ll choose a new passcode. Use this if you set it up for someone else.</p>'+
+  openSheet('<h2>Clear your passcode?</h2><p class="small muted">The passcode on <b>'+esc(myName())+'</b> will be cleared and you\u2019ll be signed out. Next time this profile is opened, a new passcode is chosen. Use this if someone else set it up.</p>'+
     '<div class="stack"><button class="btn btn-primary btn-full" id="f_go">Clear passcode and sign out</button><button class="btn btn-ghost btn-full" id="f_back">Cancel</button></div>');
   el("f_back").onclick=settingsSheet;
   el("f_go").onclick=function(){
@@ -1158,10 +1086,11 @@ function suggestionSheet(){
   setTimeout(function(){try{el("f_sugg").focus();}catch(e){}},60);
 }
 el("meBtn").onclick=settingsSheet;
-el("resetsRow").onclick=function(){renderResets();go("resets");};
-document.querySelectorAll(".qchip").forEach(function(b){ b.onclick=function(){ sendMsg(b.dataset.q,"me"); buzz(); }; });
+el("switchBtn").onclick=lockApp;
+el("mateCard").onclick=function(){ go("messages"); };
+el("daysTile").onclick=function(){ if(state.meClean==null) setDateSheet("me"); else go("temptations"); };
+el("slipBtn").onclick=function(){ if(state.meClean==null) setDateSheet("me"); else resetSheet(); };
 el("addTemp").onclick=function(){temptationSheet(null);};
-el("tempCard").onclick=function(){go("temptations");};
 el("tempBack").onclick=function(){go("home");};
 el("msgSend").onclick=function(){var v=el("msgInput").value;el("msgInput").value="";el("msgInput").style.height="auto";sendMsg(v,"me");};
 el("msgInput").addEventListener("input",function(){this.style.height="auto";this.style.height=Math.min(120,this.scrollHeight)+"px";});
@@ -1171,11 +1100,10 @@ el("detailBack").onclick=function(){go(lastList);};
 document.querySelectorAll("[data-go]").forEach(function(b){b.onclick=function(){go(b.dataset.go);};});
 
 /* ---------------- render all ---------------- */
-function renderAll(){renderHome();renderStudies();renderNotes();renderMessages();renderTemptations();renderResets();}
+function renderAll(){renderHome();renderStudies();renderNotes();renderMessages();renderTemptations();}
 
 el("secretSpot").onclick=onSecret;
 el("recoverySubmit").onclick=onRecoverySubmit;
 el("recoveryInput").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();onRecoverySubmit();}});
-el("resetsLink").onclick=function(){renderResets();go("resets");};
-el("resetsBack").onclick=function(){go("home");};
+
 initLock();
