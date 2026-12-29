@@ -5,9 +5,14 @@
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
-const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
-  auth: { persistSession: false },
-});
+function serverKey() {
+  try {
+    const v = Object.values(JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}"));
+    if (v.length && typeof v[0] === "string") return v[0] as string;
+  } catch { /* not set */ }
+  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+}
+const sb = createClient(Deno.env.get("SUPABASE_URL")!, serverKey(), { auth: { persistSession: false } });
 const APP_URL = "https://tj-rainer011.github.io/AlongSide/";
 const CORS = {
   "Access-Control-Allow-Origin": "*",

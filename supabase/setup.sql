@@ -70,3 +70,9 @@ select cron.unschedule('alongside-tidy') where exists (select 1 from cron.job wh
 select cron.schedule('alongside-tidy', '17 3 * * *', $job$
   delete from public.notif_log where at < now() - interval '30 days' and key like 'msg:%';
 $job$);
+
+-- this project needs explicit permissions for new tables
+grant usage on schema public to service_role, authenticated;
+grant select, insert, update, delete on public.push_subs, public.reminders to authenticated;
+grant all on public.push_subs, public.reminders, public.app_secrets, public.notif_log to service_role;
+grant select on public.messages, public.profiles, public.counters to service_role;
