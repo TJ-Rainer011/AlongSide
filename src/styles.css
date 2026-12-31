@@ -508,3 +508,14 @@ body.kb .composer{padding-bottom:8px}
 .daypick{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .daypick button{height:44px;border-radius:12px;background:var(--card);border:1.5px solid var(--sep-2);font-weight:600;font-size:14px;color:var(--ink)}
 .daypick button[aria-pressed="true"]{background:var(--gold-soft);border-color:var(--gold);color:var(--gold)}
+
+.msg .t{display:flex;align-items:center;justify-content:flex-end;gap:4px}
+.msg.them .t{justify-content:flex-start}
+.ticks{display:inline-flex;opacity:.55}
+.ticks svg{width:16px;height:11px}
+.ticks.seen{opacity:1;color:#1C3F8F}
+.seenline{align-self:flex-end;font-size:11.5px;color:var(--ink-3);margin:2px 4px 0;font-weight:600}
+
+.ticks{opacity:.5}
+.ticks svg{width:18px;height:11px}
+.ticks.seen{opacity:1;color:#1765D8}

@@ -108,14 +108,33 @@ function mapSug(r){return {id:r.id,text:r.body,date:+new Date(r.created_at),auth
 function mapTemp(r){return {id:r.id,what:r.what,prayer:r.prayer,plan:r.plan,date:+new Date(r.created_at)};}
 
 /* ---- loaders (pull the live truth from the shared space) ---- */
-function loadProfiles(){return sb.from("profiles").select("id,name,pair_id,role").then(function(res){
+function loadProfiles(){return sb.from("profiles").select("id,name,pair_id,role,last_read").then(function(res){
+  if(res&&res.error){ return sb.from("profiles").select("id,name,pair_id,role").then(applyProfiles); }
+  applyProfiles(res);
+});}
+function applyProfiles(res){
   dev=dev||{names:{}}; dev.names=dev.names||{};
   (res.data||[]).forEach(function(p){
-    if(p.id===myUid){ if(p.name){state.meName=p.name; dev.names[myRole]=p.name;} }
-    else if(p.pair_id&&p.pair_id===myPairId){ state.themName=p.name||"Your mate"; var orr=p.role||otherRole(myRole); dev.names[orr]=p.name||dev.names[orr]; }
+    if(p.id===myUid){ if(p.name){state.meName=p.name; dev.names[myRole]=p.name;} if(p.last_read) state.myRead=+new Date(p.last_read); }
+    else if(p.pair_id&&p.pair_id===myPairId){ state.themName=p.name||"Your mate"; state.themRead=p.last_read?+new Date(p.last_read):0; var orr=p.role||otherRole(myRole); dev.names[orr]=p.name||dev.names[orr]; }
   });
   saveDev();
-});}
+}
+
+/* ---------- read receipts ---------- */
+var readTimer=null;
+function markRead(){
+  if(!state||!state.messages||curScreen!=="messages"||document.hidden||!myUid) return;
+  var latest=0; state.messages.forEach(function(m){ if(m.from!=="me"&&m.time>latest) latest=m.time; });
+  if(!latest||(state.myRead||0)>=latest) return;
+  clearTimeout(readTimer);
+  readTimer=setTimeout(function(){
+    var now=new Date(); state.myRead=+now;
+    sb.from("profiles").update({last_read:now.toISOString()}).eq("id",myUid).then(function(){},function(){});
+  },400);
+}
+document.addEventListener("visibilitychange",function(){ if(!document.hidden) markRead(); });
+
 function loadMessages(){return sb.from("messages").select("*").order("created_at").then(function(res){state.messages=(res.data||[]).map(mapMsg);});}
 function loadStudies(){return sb.from("studies").select("*").order("created_at",{ascending:false}).then(function(res){state.studies=(res.data||[]).map(mapStudy);});}
 function loadNotes(){return sb.from("notes").select("*").order("created_at",{ascending:false}).then(function(res){state.notes=(res.data||[]).map(mapNote);});}
@@ -177,7 +196,7 @@ function startRealtime(){
     .on("postgres_changes",{event:"*",schema:"public",table:"notes"},function(){loadNotes().then(renderNotes);})
     .on("postgres_changes",{event:"*",schema:"public",table:"suggestions"},function(){loadSuggestions();})
     .on("postgres_changes",{event:"*",schema:"public",table:"counters"},function(){loadCounter().then(renderHome);})
-    .on("postgres_changes",{event:"*",schema:"public",table:"profiles"},function(){loadProfiles().then(renderHome);})
+    .on("postgres_changes",{event:"*",schema:"public",table:"profiles"},function(){loadProfiles().then(function(){ renderHome(); if(curScreen==="messages") renderMessages(); });})
     .subscribe();
 }
 
@@ -869,9 +888,18 @@ function renderMessages(){
     if(m.from==="pray"){d.className="msg pray";d.textContent=m.text;}
     else{d.className="msg "+(m.from==="me"?"me":"them");
       var tm=""; try{tm=new Date(m.time).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});}catch(e){}
-      d.innerHTML=esc(m.text)+'<div class="t">'+tm+'</div>';}
+      var tick="";
+      if(m.from==="me"){ var seen=(state.themRead||0)>=m.time; tick='<span class="ticks'+(seen?' seen':'')+'" aria-label="'+(seen?'Seen':'Sent')+'"><svg viewBox="0 0 20 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+(seen?'<path d="M1 6.5l3.2 3.2L11 2.5"/><path d="M8.5 9.7L15.5 2.5"/>':'<path d="M3 6.5l3.2 3.2L13 2.5"/>')+'</svg></span>'; }
+      d.innerHTML=esc(m.text)+'<div class="t">'+tm+tick+'</div>';}
     t.appendChild(d);
   });
+  var lastMine=null; state.messages.forEach(function(m){ if(m.from==="me") lastMine=m; });
+  if(lastMine&&(state.themRead||0)>=lastMine.time&&t.lastChild&&t.lastChild.classList&&t.lastChild.classList.contains("me")){
+    var sl=document.createElement("div"); sl.className="seenline";
+    try{ sl.textContent="Seen "+new Date(state.themRead).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}); }catch(e){ sl.textContent="Seen"; }
+    t.appendChild(sl);
+  }
+  markRead();
   if(!state.messages.length){ t.innerHTML='<div class="empty" style="margin:auto"><span class="ei">'+ICON_CHAT+'</span><b>Say hello</b>A kind word goes a long way.</div>'; }
   requestAnimationFrame(function(){ t.scrollTop=t.scrollHeight; });
 }

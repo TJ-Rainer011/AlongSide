@@ -87,3 +87,16 @@ end $$;
 drop trigger if exists alongside_claim_endpoint on public.push_subs;
 create trigger alongside_claim_endpoint before insert or update on public.push_subs
   for each row execute function public.alongside_claim_endpoint();
+
+-- Read receipts (seen ticks)
+alter table public.profiles add column if not exists last_read timestamptz;
+drop policy if exists "alongside update own last_read" on public.profiles;
+create policy "alongside update own last_read" on public.profiles for update
+  using (auth.uid() = id) with check (auth.uid() = id);
+grant update (last_read) on public.profiles to authenticated;
+grant select (last_read) on public.profiles to authenticated;
+do $$ begin
+  if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='profiles') then
+    alter publication supabase_realtime add table public.profiles;
+  end if;
+end $$;
