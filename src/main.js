@@ -1055,7 +1055,7 @@ function nextHelpVerse(){helpVerseIdx++;showHelpVerse();}
 el("helpClose").onclick=closeHelp;
 el("homeHelp").onclick=openHelp;
 el("throughBtn").onclick=function(){
-  sendMsg("🙏 Reached for help and came through it. Thank you for being in my corner.","me");
+  if(curRole==="b") sendMsg("🙏 Reached for help and came through it. Thank you for being in my corner.","me");   /* only James's tap tells TJ */
   closeHelp(); go("home"); toast("Well done. God is faithful 🙏");
 };
 el("tellBtn").onclick=function(){
@@ -1247,6 +1247,8 @@ function fetchPushKey(){
     .then(function(r){ return r.json(); }).then(function(j){ if(!j.publicKey) throw new Error("no key"); pushKey=j.publicKey; return pushKey; });
 }
 function swReg(){ return navigator.serviceWorker.register("sw.js").then(function(){ return navigator.serviceWorker.ready; }); }
+function pushOwnerKey(){ return "alongside.pushowner."+(dev?dev.code:"x"); }
+function pushOwner(){ try{ return localStorage.getItem(pushOwnerKey()); }catch(e){ return null; } }
 function checkPush(){
   if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){
     pushState=(isIOS()&&!isStandalone())?"needs-install":"unsupported"; return Promise.resolve(pushState);
@@ -1254,8 +1256,9 @@ function checkPush(){
   if(isIOS()&&!isStandalone()){ pushState="needs-install"; return Promise.resolve(pushState); }
   if(Notification.permission==="denied"){ pushState="denied"; return Promise.resolve(pushState); }
   return swReg().then(function(reg){ return reg.pushManager.getSubscription(); }).then(function(sub){
-    pushState=(sub&&Notification.permission==="granted")?"on":"off";
-    if(sub&&pushState==="on") saveSub(sub);       /* keep the account's copy fresh */
+    var mine=pushOwner()===curRole;
+    pushState=(sub&&Notification.permission==="granted"&&mine)?"on":"off";
+    if(sub&&pushState==="on") saveSub(sub);       /* only the person who turned them on here */
     return pushState;
   }).catch(function(){ pushState="off"; return pushState; });
 }
@@ -1275,6 +1278,7 @@ function turnOnPush(){
       return old||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToBytes(key)});
     });
   }).then(function(sub){ return saveSub(sub); }).then(function(){
+    try{ localStorage.setItem(pushOwnerKey(),curRole); }catch(e){}
     pushState="on"; ensureDefaults(); toast("Notifications are on 🙌"); renderReminders();
   }).catch(function(e){
     if(!(e&&e.message==="perm")) toast("Couldn't turn them on. Try again in a moment");
@@ -1330,7 +1334,8 @@ function renderReminders(){
   } else if(pushState==="unsupported"){
     card='<div class="notif-card"><div class="nc-top"><span class="nc-ico">'+ICON_BELL+'</span><div class="grow"><b>Not available on this phone</b><p>Notifications need iOS 16.4 or later. Check Settings › General › Software Update.</p></div></div></div>';
   } else {
-    card='<div class="notif-card"><div class="nc-top"><span class="nc-ico">'+ICON_BELL+'</span><div class="grow"><b>Turn on notifications</b><p>Get messages, prayer requests and your reminders, even when the app is closed.</p></div></div><button class="btn btn-primary btn-full" id="pushOn">Turn on notifications</button></div>';
+    var other=pushOwner()&&pushOwner()!==curRole?roleName(pushOwner()):null;
+    card='<div class="notif-card"><div class="nc-top"><span class="nc-ico">'+ICON_BELL+'</span><div class="grow"><b>Turn on notifications</b><p>'+(other?'This phone gets '+esc(other)+'\u2019s notifications. Only turn them on here if this is '+esc(myName())+'\u2019s phone.':'Get messages, prayer requests and your reminders, even when the app is closed.')+'</p></div></div><button class="btn btn-primary btn-full" id="pushOn">Turn on notifications</button></div>';
   }
   st.innerHTML=card;
   if(el("pushOn")) el("pushOn").onclick=turnOnPush;
