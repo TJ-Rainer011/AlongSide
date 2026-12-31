@@ -76,3 +76,14 @@ grant usage on schema public to service_role, authenticated;
 grant select, insert, update, delete on public.push_subs, public.reminders to authenticated;
 grant all on public.push_subs, public.reminders, public.app_secrets, public.notif_log to service_role;
 grant select on public.messages, public.profiles, public.counters to service_role;
+
+-- a phone belongs to one person: whoever turned notifications on there last
+create or replace function public.alongside_claim_endpoint() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  delete from public.push_subs where endpoint = new.endpoint and user_id <> new.user_id;
+  return new;
+end $$;
+drop trigger if exists alongside_claim_endpoint on public.push_subs;
+create trigger alongside_claim_endpoint before insert or update on public.push_subs
+  for each row execute function public.alongside_claim_endpoint();
